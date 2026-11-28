@@ -6,8 +6,8 @@
 import { MascotSpecies, MascotGender } from '../components/Mascot';
 import { api, ApiUser } from '../services/api';
 
-// ─── RBAC: 3 niveles de acceso ────────────────────────
-export type UserRole = 'estudiante' | 'profesor' | 'administrador';
+// ─── RBAC: niveles de acceso (Estudiante y Docente) ─────
+export type UserRole = 'estudiante' | 'profesor';
 
 export const ROLE_META: Record<UserRole, {
   label: string; icon: string; color: string; description: string;
@@ -19,20 +19,13 @@ export const ROLE_META: Record<UserRole, {
     permissions: ['simulator:use', 'lessons:read', 'progress:own'],
   },
   profesor: {
-    label: 'Profesor', icon: '👨‍🏫', color: '#22c55e',
+    label: 'Docente', icon: '👨‍🏫', color: '#22c55e',
     description: 'Supervisión, mensajería y acceso libre a todos los niveles',
-    permissions: ['simulator:use', 'lessons:read', 'progress:own',
-      'progress:all', 'analytics:read', 'sessions:read',
-      'messages:send', 'levels:unlock-all'],
-  },
-  administrador: {
-    label: 'SuperAdmin', icon: '🛡️', color: '#f97316',
-    description: 'Control global, matriz de relaciones y Modo Dios Total',
-    permissions: ['simulator:use', 'lessons:read', 'progress:own',
+    permissions: [
+      'simulator:use', 'lessons:read', 'progress:own',
       'progress:all', 'analytics:read', 'sessions:read',
       'messages:send', 'levels:unlock-all',
-      'users:manage', 'roles:assign', 'godmode',
-      'teachers:assign', 'impersonate', 'metrics:global'],
+    ],
   },
 };
 
@@ -109,14 +102,13 @@ export interface RegisteredUser {
   role: UserRole;
   active: boolean;
   lastLogin?: string;
-  /** Los docentes nacen 'pending'; estudiantes y admin 'approved' */
+  /** Los docentes nacen 'pending'; estudiantes 'approved' */
   approvalStatus: ApprovalStatus;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
   rejectionReason?: string | null;
   /**
    * Relación 1-a-Muchos Docente → Estudiantes.
-   * Equivale a la FK `teacher_id` de la tabla `users` en Laravel.
    * Solo aplica al rol estudiante.
    */
   teacherEmail?: string | null;
@@ -158,8 +150,8 @@ const CMD_LOG_KEY = 'upta_command_log_v1';
 const SESSIONS_KEY = 'upta_sessions_v1';
 const MESSAGES_KEY = 'upta_messages_v1';
 
-/** Correo del único administrador permitido en la plataforma */
-export const ROOT_ADMIN_EMAIL = 'admin.upta@gmail.com';
+/** Correo de coordinación/revisión de solicitudes docentes */
+export const ROOT_ADMIN_EMAIL = 'profesor.upta@gmail.com';
 
 export function isRootAdmin(email: string): boolean {
   return email.trim().toLowerCase() === ROOT_ADMIN_EMAIL;
@@ -177,12 +169,12 @@ function hashPassword(password: string): string {
   return `HASH_${Math.abs(hash).toString(16)}_${btoa(password).slice(0, 12)}`;
 }
 
-// ─── Cuentas demo: una por cada rol ──────────────────
+// ─── Cuentas demo: estudiante y docentes ──────────────
 type SeedUser = Omit<RegisteredUser, 'approvalStatus'> & { approvalStatus?: ApprovalStatus };
 
 const DEMO_USERS: RegisteredUser[] = ([
   {
-    nombre: 'Estudiante', apellido: 'UPTA',
+    nombre: 'Estudiante', apellido: 'Prueba',
     email: 'estudiante.upta@gmail.com', cedula: '12345678',
     trayecto: 'Trayecto I', genero: 'masculino', telefono: '04121234567',
     passwordHash: hashPassword('Estudiante2026!#'),
@@ -192,7 +184,7 @@ const DEMO_USERS: RegisteredUser[] = ([
     teacherEmail: 'profesor.upta@gmail.com',
   },
   {
-    nombre: 'Ana', apellido: 'García',
+    nombre: 'Docente', apellido: 'Prueba',
     email: 'profesor.upta@gmail.com', cedula: '87654321',
     trayecto: 'Trayecto I', genero: 'femenino', telefono: '04241234567',
     passwordHash: hashPassword('Profesor2026!#'),
@@ -226,15 +218,6 @@ const DEMO_USERS: RegisteredUser[] = ([
     mascotSpecies: 'pinguino', mascotGender: 'masculino',
     registeredAt: new Date().toISOString(),
     role: 'profesor', active: true,
-  },
-  {
-    nombre: 'Admin', apellido: 'Sistema',
-    email: 'admin.upta@gmail.com', cedula: '11223344',
-    trayecto: 'Trayecto IV', genero: 'masculino', telefono: '04161234567',
-    passwordHash: hashPassword('Admin2026!#Root'),
-    mascotSpecies: 'dragon', mascotGender: 'masculino',
-    registeredAt: new Date().toISOString(),
-    role: 'administrador', active: true,
   },
 ] as SeedUser[]).map((u) => ({ ...u, approvalStatus: u.approvalStatus ?? 'approved' }));
 
@@ -272,7 +255,6 @@ for (const s of SEED_STUDENTS) {
 export const DEMO_CREDENTIALS = [
   { role: 'estudiante' as UserRole, email: 'estudiante.upta@gmail.com', password: 'Estudiante2026!#' },
   { role: 'profesor' as UserRole,   email: 'profesor.upta@gmail.com',   password: 'Profesor2026!#' },
-  { role: 'administrador' as UserRole, email: 'admin.upta@gmail.com',   password: 'Admin2026!#Root' },
 ];
 
 // ═══ Telemetría: registro de comandos y sesiones ═══════
@@ -421,7 +403,7 @@ export function deleteMessage(id: string): void {
   saveMessages(getMessages().filter((m) => m.id !== id));
 }
 
-// ═══ Notificaciones del sistema (bandeja SuperAdmin) ══
+// ═══ Notificaciones del sistema ══════════════════════
 
 export interface SystemNotification {
   id: string;
@@ -547,6 +529,7 @@ export function rejectTeacher(
 
   user.approvalStatus = 'rejected';
   user.active = false;
+  user.sectionId = null;
   user.reviewedBy = reviewerEmail.trim().toLowerCase();
   user.reviewedAt = new Date().toISOString();
   user.rejectionReason = reason?.trim() || 'No se indicó un motivo.';
@@ -642,7 +625,7 @@ export function assignStudentToTeacher(
   return { success: true, user: student };
 }
 
-// ═══ Métricas globales en tiempo real (SuperAdmin) ════
+// ═══ Métricas globales en tiempo real ═════════════════
 
 export interface GlobalMetrics {
   totalTeachers: number;
@@ -676,7 +659,7 @@ export function getGlobalMetrics(): GlobalMetrics {
     activeToday: activeEmails.size,
     onlineNow: onlineEmails.size,
     unassignedStudents: getUnassignedStudents().length,
-    inactiveAccounts: all.filter((u) => !u.active && !isRootAdmin(u.email)).length,
+    inactiveAccounts: all.filter((u) => !u.active).length,
     byTrayecto: TRAYECTOS.map((t) => ({
       trayecto: t,
       teachers: teachers.filter((u) => u.trayecto === t).length,
@@ -704,9 +687,6 @@ export interface ImpersonationState {
 export function startImpersonation(adminEmail: string, targetEmail: string): AuthResult {
   const target = findUserByEmail(targetEmail);
   if (!target) return { success: false, error: 'Usuario no encontrado.' };
-  if (isRootAdmin(targetEmail)) {
-    return { success: false, error: 'No puedes suplantar la cuenta de administrador.' };
-  }
   try {
     localStorage.setItem(IMPERSONATE_KEY, JSON.stringify({
       adminEmail: adminEmail.trim().toLowerCase(),
@@ -728,7 +708,7 @@ export function stopImpersonation(): void {
   localStorage.removeItem(IMPERSONATE_KEY);
 }
 
-// ═══ Administración de usuarios (administrador único) ══
+// ═══ Administración de usuarios (estudiante / docente) ══
 
 export function listAllUsers(): RegisteredUser[] {
   return Object.values(getUsersDb()).sort((a, b) =>
@@ -738,11 +718,9 @@ export function listAllUsers(): RegisteredUser[] {
 export function listUsersByRole(): {
   profesores: RegisteredUser[];
   estudiantes: RegisteredUser[];
-  administrador: RegisteredUser | null;
 } {
   const all = listAllUsers();
   return {
-    administrador: all.find((u) => u.role === 'administrador') ?? null,
     profesores: all.filter((u) => u.role === 'profesor'),
     estudiantes: all.filter((u) => u.role === 'estudiante'),
   };
@@ -753,17 +731,19 @@ export function changeUserRole(email: string, role: UserRole): AuthResult {
   const key = email.trim().toLowerCase();
   if (!db[key]) return { success: false, error: 'Usuario no encontrado.' };
 
-  if (isRootAdmin(key)) {
-    return { success: false, error: 'El administrador principal no puede cambiar de rol.' };
-  }
-  if (role === 'administrador') {
+  if (role !== 'estudiante' && role !== 'profesor') {
     return {
       success: false,
-      error: 'La plataforma admite un solo administrador. No se puede asignar este rol.',
+      error: 'Solo se permiten los roles de estudiante o docente.',
     };
   }
 
   db[key].role = role;
+  if (role === 'profesor') {
+    db[key].teacherEmail = null;
+  } else {
+    db[key].sectionId = null;
+  }
   saveUsersDb(db);
   const session = getCurrentSession();
   if (session?.email === key) setCurrentSession(db[key]);
@@ -774,9 +754,6 @@ export function toggleUserActive(email: string): AuthResult {
   const db = getUsersDb();
   const key = email.trim().toLowerCase();
   if (!db[key]) return { success: false, error: 'Usuario no encontrado.' };
-  if (isRootAdmin(key)) {
-    return { success: false, error: 'La cuenta del administrador no puede desactivarse.' };
-  }
   db[key].active = !db[key].active;
   saveUsersDb(db);
   return { success: true, user: db[key] };
@@ -796,12 +773,10 @@ export function previewDeletion(email: string): DeletionImpact {
   const user = getUsersDb()[key];
 
   if (!user) {
-    return { canDelete: false, reason: 'Usuario no encontrado.',
-      isTeacher: false, orphanedStudents: 0, commandLogs: 0, messages: 0 };
-  }
-  if (isRootAdmin(key)) {
-    return { canDelete: false, reason: 'La cuenta del administrador no puede eliminarse.',
-      isTeacher: false, orphanedStudents: 0, commandLogs: 0, messages: 0 };
+    return {
+      canDelete: false, reason: 'Usuario no encontrado.',
+      isTeacher: false, orphanedStudents: 0, commandLogs: 0, messages: 0,
+    };
   }
 
   const isTeacher = user.role === 'profesor';
@@ -820,9 +795,6 @@ export function deleteUser(email: string): AuthResult {
   const user = db[key];
 
   if (!user) return { success: false, error: 'Usuario no encontrado.' };
-  if (isRootAdmin(key)) {
-    return { success: false, error: 'La cuenta del administrador no puede eliminarse.' };
-  }
 
   if (user.role === 'profesor') {
     for (const u of Object.values(db)) {
@@ -860,9 +832,6 @@ export function toggleTeacherCascade(email: string, active: boolean): AuthResult
   const teacher = db[key];
 
   if (!teacher) return { success: false, error: 'Docente no encontrado.' };
-  if (isRootAdmin(key)) {
-    return { success: false, error: 'La cuenta del administrador no puede desactivarse.' };
-  }
 
   teacher.active = active;
   for (const u of Object.values(db)) {
@@ -879,7 +848,7 @@ export function bulkToggleActive(emails: string[], active: boolean): number {
   let n = 0;
   for (const e of emails) {
     const key = e.trim().toLowerCase();
-    if (db[key] && !isRootAdmin(key)) { db[key].active = active; n++; }
+    if (db[key]) { db[key].active = active; n++; }
   }
   saveUsersDb(db);
   return n;
@@ -908,17 +877,12 @@ export function getUsersDb(): Record<string, RegisteredUser> {
       }
     }
     for (const key of Object.keys(parsed)) {
-      if (!parsed[key].role) { parsed[key].role = 'estudiante'; mutated = true; }
-      if (parsed[key].active === undefined) { parsed[key].active = true; mutated = true; }
-      if (!parsed[key].approvalStatus) { parsed[key].approvalStatus = 'approved'; mutated = true; }
-      if (parsed[key].role === 'administrador' && key !== ROOT_ADMIN_EMAIL) {
-        parsed[key].role = 'profesor';
+      if (parsed[key].role !== 'estudiante' && parsed[key].role !== 'profesor') {
+        parsed[key].role = 'estudiante';
         mutated = true;
       }
-      if (key === ROOT_ADMIN_EMAIL) {
-        if (parsed[key].role !== 'administrador') { parsed[key].role = 'administrador'; mutated = true; }
-        if (!parsed[key].active) { parsed[key].active = true; mutated = true; }
-      }
+      if (parsed[key].active === undefined) { parsed[key].active = true; mutated = true; }
+      if (!parsed[key].approvalStatus) { parsed[key].approvalStatus = 'approved'; mutated = true; }
     }
     if (mutated) localStorage.setItem(USERS_DB_KEY, JSON.stringify(parsed));
     return parsed;
@@ -969,8 +933,7 @@ export interface AuthResult {
 }
 
 function mapApiRoleToEngineRole(role?: string): UserRole {
-  if (role === 'administrador' || role === 'superadmin') return 'administrador';
-  if (role === 'profesor') return 'profesor';
+  if (role === 'profesor' || role === 'docente') return 'profesor';
   return 'estudiante';
 }
 
