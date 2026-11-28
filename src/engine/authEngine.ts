@@ -1415,21 +1415,4 @@ export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: s
   setCurrentSession(existing);
   return { success: true, user: existing };
 }
-```[cite: 6]
 
-### Paso a paso para restaurar el panel y verificar
-
-<Steps>
-  <Step subtitle="server/index.js" title="Asegurar admin.upta@gmail.com en Neon">
-    En `seedAccounts` dentro de `initDatabase()`, agrega la entrada de `admin.upta@gmail.com` con `role: "administrador"` y `approval_status: "approved"` para que también exista en PostgreSQL[cite: 9].
-    *Verification:* Al iniciar el servidor, la consulta `SELECT email, role FROM users WHERE email = 'admin.upta@gmail.com'` devuelve el rol `administrador`.
-  </Step>
-  <Step subtitle="Frontend + Render" title="Actualizar src/engine/authEngine.ts y desplegar">
-    Reemplaza `src/engine/authEngine.ts` con el código anterior y haz `git push` a `main` para que Render reconstruya la aplicación[cite: 6].
-    *Verification:* La compilación de TypeScript/Vite finaliza sin errores y el sitio en Render carga con la versión actualizada.
-  </Step>
-  <Step subtitle="Verificación de panel" title="Cerrar sesión y entrar como Admin Sistema">
-    En la barra superior derecha, abre el menú de usuario (`Admin Sistema`), cierra sesión y vuelve a entrar con `admin.upta@gmail.com`[cite: 10].
-    *Verification:* Se muestra el panel administrativo del SuperAdmin en lugar de la vista de práctica del simulador[cite: 6, 10].
-  </Step>
-</Steps>
