@@ -22,6 +22,8 @@ app.use(
 );
 app.use(express.json());
 
+const ALLOWED_ROLES = ["estudiante", "profesor"];
+
 async function initDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS sections (
@@ -92,7 +94,68 @@ async function initDatabase() {
     }
   }
 
-  console.log("Tablas y secciones verificadas en Neon PostgreSQL.");
+  // Sembrar cuentas de prueba en Neon PostgreSQL (solo estudiante y docente)
+  const seedAccounts = [
+    {
+      full_name: "Estudiante Prueba",
+      email: "estudiante.upta@gmail.com",
+      cedula: "12345678",
+      role: "estudiante",
+      trayecto: "Trayecto I",
+      section_name: "Sección 1",
+      approval_status: "approved",
+      mascot_name: "pinguino",
+      mascot_gender: "masculino",
+    },
+    {
+      full_name: "Docente Prueba",
+      email: "profesor.upta@gmail.com",
+      cedula: "87654321",
+      role: "profesor",
+      trayecto: "Trayecto I",
+      section_name: "Sección 1",
+      approval_status: "approved",
+      mascot_name: "buho",
+      mascot_gender: "femenino",
+    },
+  ];
+
+  for (const acc of seedAccounts) {
+    const secRes = await pool.query(
+      "SELECT id FROM sections WHERE name = $1 AND trayecto = $2 LIMIT 1",
+      [acc.section_name, acc.trayecto]
+    );
+    const sectionId = secRes.rows[0]?.id ?? null;
+
+    const inserted = await pool.query(
+      `INSERT INTO users (full_name, email, cedula, role, trayecto, section_id, approval_status, mascot_name, mascot_gender)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (email) DO NOTHING
+       RETURNING id`,
+      [
+        acc.full_name,
+        acc.email,
+        acc.cedula,
+        acc.role,
+        acc.trayecto,
+        sectionId,
+        acc.approval_status,
+        acc.mascot_name,
+        acc.mascot_gender,
+      ]
+    );
+
+    if (inserted.rows.length > 0) {
+      await pool.query(
+        `INSERT INTO user_progress (user_id, completed_steps, progress_percent, current_level)
+         VALUES ($1, '[]'::jsonb, 0, 1)
+         ON CONFLICT (user_id) DO NOTHING`,
+        [inserted.rows[0].id]
+      );
+    }
+  }
+
+  console.log("Tablas, secciones y cuentas de prueba verificadas en Neon PostgreSQL.");
 }
 
 app.get("/api/health", async (_req, res) => {
@@ -165,6 +228,12 @@ app.post("/api/auth/register", async (req, res) => {
       mascot_gender = "neutro",
     } = req.body;
 
+    if (!ALLOWED_ROLES.includes(role)) {
+      return res
+        .status(400)
+        .json({ error: "Solo se permiten los roles 'estudiante' o 'profesor'" });
+    }
+
     const emailNormalized = String(email || "").trim().toLowerCase();
     const cedulaNormalized = String(cedula || "").trim();
 
@@ -235,6 +304,46 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
+app.patch("/api/users/:email/role", async (req, res) => {
+  try {
+    const email = req.params.email.trim().toLowerCase();
+    const { role } = req.body;
+
+    if (!ALLOWED_ROLES.includes(role)) {
+      return res
+        .status(400)
+        .json({ error: "Solo se permiten los roles 'estudiante' o 'profesor'" });
+    }
+
+    const currentRes = await pool.query(
+      `SELECT * FROM users WHERE LOWER(email) = $1`,
+      [email]
+    );
+    if (currentRes.rows.length === 0) {
+      return res.status(404).json({ error: "Usuario no encontrado" });
+    }
+
+    const currentUser = currentRes.rows[0];
+
+    // Si pasa de docente a estudiante, liberar la sección que ocupaba
+    if (currentUser.role === "profesor" && role === "estudiante") {
+      await pool.query(
+        `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`,
+        [currentUser.id]
+      );
+    }
+
+    const result = await pool.query(
+      `UPDATE users SET role = $1 WHERE id = $2 RETURNING *`,
+      [role, currentUser.id]
+    );
+
+    res.json({ user: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.patch("/api/users/:email/approval", async (req, res) => {
   try {
     const email = req.params.email.trim().toLowerCase();
@@ -253,7 +362,8 @@ app.patch("/api/users/:email/approval", async (req, res) => {
 
     const currentUser = currentRes.rows[0];
     const nextTrayecto = trayecto ?? currentUser.trayecto;
-    const nextSectionId = section_id !== undefined ? section_id : currentUser.section_id;
+    const nextSectionId =
+      section_id !== undefined ? section_id : currentUser.section_id;
 
     const result = await pool.query(
       `UPDATE users
@@ -341,7 +451,8 @@ app.post("/api/progress", async (req, res) => {
 app.get("/api/users", async (_req, res) => {
   try {
     const result = await pool.query(`
-      SELECT u.*, s.name AS section_name, p.progress_percent, p.current_level, p.completed_steps, p.updated_at
+      SELECT u.*, s.name AS section_name, s.trayecto AS section_trayecto,
+             p.progress_percent, p.current_level, p.completed_steps, p.updated_at
       FROM users u
       LEFT JOIN sections s ON s.id = u.section_id
       LEFT JOIN user_progress p ON p.user_id = u.id
@@ -363,3 +474,4 @@ initDatabase()
     console.error("Error iniciando base de datos:", err);
     process.exit(1);
   });
+        
