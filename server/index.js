@@ -59,6 +59,47 @@ async function initDatabase() {
       current_level INTEGER DEFAULT 1,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS command_logs (
+      id SERIAL PRIMARY KEY,
+      user_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      command TEXT NOT NULL,
+      success BOOLEAN DEFAULT TRUE,
+      step_completed VARCHAR(120),
+      created_at BIGINT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS study_sessions (
+      id SERIAL PRIMARY KEY,
+      user_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      started_at BIGINT NOT NULL,
+      ended_at BIGINT,
+      command_count INTEGER DEFAULT 0,
+      error_count INTEGER DEFAULT 0,
+      steps_completed INTEGER DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS messages (
+      id VARCHAR(80) PRIMARY KEY,
+      from_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      from_name VARCHAR(150) NOT NULL,
+      to_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      subject VARCHAR(200) NOT NULL,
+      body TEXT NOT NULL,
+      sent_at BIGINT NOT NULL,
+      read BOOLEAN DEFAULT FALSE
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id VARCHAR(80) PRIMARY KEY,
+      type VARCHAR(40) NOT NULL,
+      title VARCHAR(200) NOT NULL,
+      body TEXT NOT NULL,
+      target_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      related_email VARCHAR(150),
+      created_at BIGINT NOT NULL,
+      read BOOLEAN DEFAULT FALSE
+    );
   `);
 
   const defaultSections = [
@@ -94,8 +135,18 @@ async function initDatabase() {
     }
   }
 
-  // Sembrar cuentas de prueba en Neon PostgreSQL (solo estudiante y docente)
   const seedAccounts = [
+    {
+      full_name: "Admin Sistema",
+      email: "admin.upta@gmail.com",
+      cedula: "11223344",
+      role: "administrador",
+      trayecto: "Trayecto IV",
+      section_name: null,
+      approval_status: "approved",
+      mascot_name: "dragon",
+      mascot_gender: "masculino",
+    },
     {
       full_name: "Estudiante Prueba",
       email: "estudiante.upta@gmail.com",
@@ -121,11 +172,14 @@ async function initDatabase() {
   ];
 
   for (const acc of seedAccounts) {
-    const secRes = await pool.query(
-      "SELECT id FROM sections WHERE name = $1 AND trayecto = $2 LIMIT 1",
-      [acc.section_name, acc.trayecto]
-    );
-    const sectionId = secRes.rows[0]?.id ?? null;
+    let sectionId = null;
+    if (acc.section_name) {
+      const secRes = await pool.query(
+        "SELECT id FROM sections WHERE name = $1 AND trayecto = $2 LIMIT 1",
+        [acc.section_name, acc.trayecto]
+      );
+      sectionId = secRes.rows[0]?.id ?? null;
+    }
 
     const inserted = await pool.query(
       `INSERT INTO users (full_name, email, cedula, role, trayecto, section_id, approval_status, mascot_name, mascot_gender)
@@ -155,7 +209,7 @@ async function initDatabase() {
     }
   }
 
-  console.log("Tablas, secciones y cuentas de prueba verificadas en Neon PostgreSQL.");
+  console.log("Todas las tablas del simulador verificadas en Neon PostgreSQL.");
 }
 
 app.get("/api/health", async (_req, res) => {
@@ -167,6 +221,7 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
+// ─── SECCIONES ─────────────────────────────────────────
 app.get("/api/sections", async (req, res) => {
   try {
     const trayecto =
@@ -180,7 +235,6 @@ app.get("/api/sections", async (req, res) => {
       params.push(trayecto);
       conditions.push(`trayecto = $${params.length}`);
     }
-
     if (freeOnly) {
       conditions.push("teacher_id IS NULL");
     }
@@ -189,32 +243,13 @@ app.get("/api/sections", async (req, res) => {
       `SELECT * FROM sections WHERE ${conditions.join(" AND ")} ORDER BY trayecto ASC, name ASC, id ASC`,
       params
     );
-
     res.json({ sections: result.rows });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post("/api/sections", async (req, res) => {
-  try {
-    const { name, trayecto, period = "2026-II", teacher_id = null } = req.body;
-    if (!name || !trayecto) {
-      return res
-        .status(400)
-        .json({ error: "Los campos name y trayecto son obligatorios" });
-    }
-    const result = await pool.query(
-      `INSERT INTO sections (name, trayecto, period, teacher_id, is_active)
-       VALUES ($1, $2, $3, $4, TRUE) RETURNING *`,
-      [name.trim(), trayecto.trim(), period, teacher_id]
-    );
-    res.status(201).json({ section: result.rows[0] });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
+// ─── AUTH Y USUARIOS ───────────────────────────────────
 app.post("/api/auth/register", async (req, res) => {
   try {
     const {
@@ -304,6 +339,22 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
+app.get("/api/users", async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT u.*, s.name AS section_name, s.trayecto AS section_trayecto,
+             p.progress_percent, p.current_level, p.completed_steps, p.updated_at
+      FROM users u
+      LEFT JOIN sections s ON s.id = u.section_id
+      LEFT JOIN user_progress p ON p.user_id = u.id
+      ORDER BY u.id DESC
+    `);
+    res.json({ users: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.patch("/api/users/:email/role", async (req, res) => {
   try {
     const email = req.params.email.trim().toLowerCase();
@@ -324,20 +375,20 @@ app.patch("/api/users/:email/role", async (req, res) => {
     }
 
     const currentUser = currentRes.rows[0];
+    if (currentUser.role === "administrador") {
+      return res.status(403).json({ error: "El administrador principal no puede cambiar de rol" });
+    }
 
-    // Si pasa de docente a estudiante, liberar la sección que ocupaba
     if (currentUser.role === "profesor" && role === "estudiante") {
-      await pool.query(
-        `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`,
-        [currentUser.id]
-      );
+      await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [
+        currentUser.id,
+      ]);
     }
 
     const result = await pool.query(
       `UPDATE users SET role = $1 WHERE id = $2 RETURNING *`,
       [role, currentUser.id]
     );
-
     res.json({ user: result.rows[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -376,15 +427,14 @@ app.patch("/api/users/:email/approval", async (req, res) => {
 
     if (updatedUser.role === "profesor") {
       if (approval_status === "approved" && updatedUser.section_id) {
-        await pool.query(
-          `UPDATE sections SET teacher_id = $1 WHERE id = $2`,
-          [updatedUser.id, updatedUser.section_id]
-        );
+        await pool.query(`UPDATE sections SET teacher_id = $1 WHERE id = $2`, [
+          updatedUser.id,
+          updatedUser.section_id,
+        ]);
       } else if (approval_status === "rejected") {
-        await pool.query(
-          `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`,
-          [updatedUser.id]
-        );
+        await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [
+          updatedUser.id,
+        ]);
       }
     }
 
@@ -398,7 +448,7 @@ app.delete("/api/users/:email", async (req, res) => {
   try {
     const email = req.params.email.trim().toLowerCase();
     const existingRes = await pool.query(
-      `SELECT id, email FROM users WHERE LOWER(email) = $1`,
+      `SELECT id, email, role FROM users WHERE LOWER(email) = $1`,
       [email]
     );
     if (existingRes.rows.length === 0) {
@@ -406,10 +456,13 @@ app.delete("/api/users/:email", async (req, res) => {
     }
 
     const targetUser = existingRes.rows[0];
-    await pool.query(
-      `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`,
-      [targetUser.id]
-    );
+    if (targetUser.role === "administrador") {
+      return res.status(403).json({ error: "La cuenta del administrador no puede eliminarse" });
+    }
+
+    await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [
+      targetUser.id,
+    ]);
 
     const result = await pool.query(
       `DELETE FROM users WHERE id = $1 RETURNING id, email`,
@@ -421,6 +474,7 @@ app.delete("/api/users/:email", async (req, res) => {
   }
 });
 
+// ─── PROGRESO ──────────────────────────────────────────
 app.post("/api/progress", async (req, res) => {
   try {
     const {
@@ -441,24 +495,257 @@ app.post("/api/progress", async (req, res) => {
        RETURNING *`,
       [user_id, JSON.stringify(completed_steps), progress_percent, current_level]
     );
-
     res.json({ progress: result.rows[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.get("/api/users", async (_req, res) => {
+// ─── TELEMETRÍA: COMMAND_LOGS ──────────────────────────
+app.get("/api/command-logs", async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT u.*, s.name AS section_name, s.trayecto AS section_trayecto,
-             p.progress_percent, p.current_level, p.completed_steps, p.updated_at
-      FROM users u
-      LEFT JOIN sections s ON s.id = u.section_id
-      LEFT JOIN user_progress p ON p.user_id = u.id
-      ORDER BY u.id DESC
-    `);
-    res.json({ users: result.rows });
+    const email =
+      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    const result = email
+      ? await pool.query(
+          `SELECT user_email AS email, command, success, step_completed AS "stepCompleted", created_at AS timestamp
+           FROM command_logs WHERE LOWER(user_email) = $1 ORDER BY created_at DESC LIMIT 2000`,
+          [email]
+        )
+      : await pool.query(
+          `SELECT user_email AS email, command, success, step_completed AS "stepCompleted", created_at AS timestamp
+           FROM command_logs ORDER BY created_at DESC LIMIT 2000`
+        );
+    res.json({ logs: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/command-logs", async (req, res) => {
+  try {
+    const { email, command, success = true, stepCompleted = null, timestamp = Date.now() } = req.body;
+    const emailNormalized = String(email || "").trim().toLowerCase();
+    await pool.query(
+      `INSERT INTO command_logs (user_email, command, success, step_completed, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [emailNormalized, command, success, stepCompleted, timestamp]
+    );
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── SESIONES DE PRÁCTICA: STUDY_SESSIONS ──────────────
+app.get("/api/sessions", async (req, res) => {
+  try {
+    const email =
+      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    const result = email
+      ? await pool.query(
+          `SELECT id, user_email AS email, started_at AS "startedAt", ended_at AS "endedAt",
+                  command_count AS "commandCount", error_count AS "errorCount", steps_completed AS "stepsCompleted"
+           FROM study_sessions WHERE LOWER(user_email) = $1 ORDER BY started_at DESC LIMIT 500`,
+          [email]
+        )
+      : await pool.query(
+          `SELECT id, user_email AS email, started_at AS "startedAt", ended_at AS "endedAt",
+                  command_count AS "commandCount", error_count AS "errorCount", steps_completed AS "stepsCompleted"
+           FROM study_sessions ORDER BY started_at DESC LIMIT 500`
+        );
+    res.json({ sessions: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/sessions/start", async (req, res) => {
+  try {
+    const emailNormalized = String(req.body.email || "").trim().toLowerCase();
+    const startedAt = req.body.startedAt || Date.now();
+    const result = await pool.query(
+      `INSERT INTO study_sessions (user_email, started_at) VALUES ($1, $2) RETURNING id`,
+      [emailNormalized, startedAt]
+    );
+    res.status(201).json({ id: result.rows[0].id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch("/api/sessions/current", async (req, res) => {
+  try {
+    const emailNormalized = String(req.body.email || "").trim().toLowerCase();
+    const { commands = 0, errors = 0, steps = 0 } = req.body;
+    await pool.query(
+      `UPDATE study_sessions
+       SET command_count = command_count + $1,
+           error_count = error_count + $2,
+           steps_completed = steps_completed + $3
+       WHERE id = (
+         SELECT id FROM study_sessions
+         WHERE LOWER(user_email) = $4 AND ended_at IS NULL
+         ORDER BY started_at DESC LIMIT 1
+       )`,
+      [commands, errors, steps, emailNormalized]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/sessions/end", async (req, res) => {
+  try {
+    const emailNormalized = String(req.body.email || "").trim().toLowerCase();
+    await pool.query(
+      `UPDATE study_sessions
+       SET ended_at = $1
+       WHERE LOWER(user_email) = $2 AND ended_at IS NULL`,
+      [Date.now(), emailNormalized]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── MENSAJERÍA DOCENTE ↔ ESTUDIANTE ───────────────────
+app.get("/api/messages", async (req, res) => {
+  try {
+    const email =
+      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    const result = email
+      ? await pool.query(
+          `SELECT id, from_email AS "fromEmail", from_name AS "fromName", to_email AS "toEmail",
+                  subject, body, sent_at AS "sentAt", read
+           FROM messages WHERE LOWER(to_email) = $1 OR LOWER(from_email) = $1
+           ORDER BY sent_at DESC LIMIT 1000`,
+          [email]
+        )
+      : await pool.query(
+          `SELECT id, from_email AS "fromEmail", from_name AS "fromName", to_email AS "toEmail",
+                  subject, body, sent_at AS "sentAt", read
+           FROM messages ORDER BY sent_at DESC LIMIT 1000`
+        );
+    res.json({ messages: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/messages", async (req, res) => {
+  try {
+    const { fromEmail, fromName, toEmail, subject, body } = req.body;
+    const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const sentAt = Date.now();
+    const result = await pool.query(
+      `INSERT INTO messages (id, from_email, from_name, to_email, subject, body, sent_at, read)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)
+       RETURNING id, from_email AS "fromEmail", from_name AS "fromName", to_email AS "toEmail", subject, body, sent_at AS "sentAt", read`,
+      [
+        id,
+        String(fromEmail || "").trim().toLowerCase(),
+        String(fromName || "").trim(),
+        String(toEmail || "").trim().toLowerCase(),
+        String(subject || "").trim(),
+        String(body || "").trim(),
+        sentAt,
+      ]
+    );
+    res.status(201).json({ message: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch("/api/messages/read-all", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    await pool.query(
+      `UPDATE messages SET read = TRUE WHERE LOWER(to_email) = $1 AND read = FALSE`,
+      [email]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete("/api/messages/:id", async (req, res) => {
+  try {
+    await pool.query(`DELETE FROM messages WHERE id = $1`, [req.params.id]);
+    res.json({ deleted: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── NOTIFICACIONES DEL SISTEMA ────────────────────────
+app.get("/api/notifications", async (req, res) => {
+  try {
+    const email =
+      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+    const result = email
+      ? await pool.query(
+          `SELECT id, type, title, body, target_email AS "targetEmail", related_email AS "relatedEmail",
+                  created_at AS "createdAt", read
+           FROM notifications WHERE LOWER(target_email) = $1 ORDER BY created_at DESC LIMIT 300`,
+          [email]
+        )
+      : await pool.query(
+          `SELECT id, type, title, body, target_email AS "targetEmail", related_email AS "relatedEmail",
+                  created_at AS "createdAt", read
+           FROM notifications ORDER BY created_at DESC LIMIT 300`
+        );
+    res.json({ notifications: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/notifications", async (req, res) => {
+  try {
+    const { type, title, body, targetEmail, relatedEmail = null } = req.body;
+    const id = `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const createdAt = Date.now();
+    await pool.query(
+      `INSERT INTO notifications (id, type, title, body, target_email, related_email, created_at, read)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE)`,
+      [
+        id,
+        type,
+        title,
+        body,
+        String(targetEmail || "").trim().toLowerCase(),
+        relatedEmail ? String(relatedEmail).trim().toLowerCase() : null,
+        createdAt,
+      ]
+    );
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch("/api/notifications/read-all", async (req, res) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    await pool.query(
+      `UPDATE notifications SET read = TRUE WHERE LOWER(target_email) = $1 AND read = FALSE`,
+      [email]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete("/api/notifications/:id", async (req, res) => {
+  try {
+    await pool.query(`DELETE FROM notifications WHERE id = $1`, [req.params.id]);
+    res.json({ deleted: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -474,4 +761,3 @@ initDatabase()
     console.error("Error iniciando base de datos:", err);
     process.exit(1);
   });
-        
