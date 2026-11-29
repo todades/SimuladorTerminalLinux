@@ -49,17 +49,19 @@ export const TRAYECTOS = ['Trayecto I', 'Trayecto II', 'Trayecto III', 'Trayecto
 export type TrayectoName = typeof TRAYECTOS[number];
 
 // ─── Prefijos telefónicos permitidos ──────────────────
-export const PHONE_PREFIXES = ['0412', '0422', '0416', '0424'] as const;
+export const PHONE_PREFIXES = ['0412', '0422', '0414', '0424', '0416', '0426'] as const;
 
 export const PHONE_OPERATORS: Record<string, string> = {
   '0412': 'Digitel',
   '0422': 'Digitel',
-  '0416': 'Movilnet',
+  '0414': 'Movistar',
   '0424': 'Movistar',
+  '0416': 'Movilnet',
+  '0426': 'Movilnet',
 };
 
 /** 11 dígitos con prefijo válido. Ejemplo: 04120000000 */
-export const PHONE_REGEX = /^(0412|0422|0416|0424)\d{7}$/;
+export const PHONE_REGEX = /^(0412|0422|0414|0424|0416|0426)\d{7}$/;
 
 export function isValidPhone(v: string): boolean {
   return PHONE_REGEX.test(v.trim());
