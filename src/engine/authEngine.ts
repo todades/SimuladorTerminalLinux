@@ -180,6 +180,80 @@ function hashPassword(password: string): string {
   return `HASH_${Math.abs(hash).toString(16)}_${btoa(password).slice(0, 12)}`;
 }
 
+// ─── Cuentas de prueba: estudiante, docente y super admin ──
+type SeedUser = Omit<RegisteredUser, 'approvalStatus'> & { approvalStatus?: ApprovalStatus };
+
+const DEMO_USERS: RegisteredUser[] = ([
+  {
+    nombre: 'Estudiante',
+    apellido: 'Prueba',
+    email: 'estudiante.upta@gmail.com',
+    cedula: '12345678',
+    trayecto: 'Trayecto I',
+    genero: 'masculino',
+    telefono: '04121234567',
+    passwordHash: hashPassword('Estudiante2026!#'),
+    mascotSpecies: 'pinguino',
+    mascotGender: 'masculino',
+    registeredAt: new Date().toISOString(),
+    role: 'estudiante',
+    active: true,
+    teacherEmail: 'profesor.upta@gmail.com',
+  },
+  {
+    nombre: 'Docente',
+    apellido: 'Prueba',
+    email: 'profesor.upta@gmail.com',
+    cedula: '87654321',
+    trayecto: 'Trayecto I',
+    genero: 'femenino',
+    telefono: '04241234567',
+    passwordHash: hashPassword('Profesor2026!#'),
+    mascotSpecies: 'buho',
+    mascotGender: 'femenino',
+    registeredAt: new Date().toISOString(),
+    role: 'profesor',
+    active: true,
+  },
+  {
+    nombre: 'Admin',
+    apellido: 'Sistema',
+    email: 'admin.upta@gmail.com',
+    cedula: '11223344',
+    trayecto: 'Trayecto IV',
+    genero: 'masculino',
+    telefono: '04161234567',
+    passwordHash: hashPassword('Admin2026!#Root'),
+    mascotSpecies: 'dragon',
+    mascotGender: 'masculino',
+    registeredAt: new Date().toISOString(),
+    role: 'administrador',
+    active: true,
+  },
+] as SeedUser[]).map((u) => ({ ...u, approvalStatus: u.approvalStatus ?? 'approved' }));
+
+export const DEMO_CREDENTIALS: {
+  role: UserRole;
+  email: string;
+  password: string;
+}[] = [
+  {
+    role: 'estudiante',
+    email: 'estudiante.upta@gmail.com',
+    password: 'Estudiante2026!#',
+  },
+  {
+    role: 'profesor',
+    email: 'profesor.upta@gmail.com',
+    password: 'Profesor2026!#',
+  },
+  {
+    role: 'administrador',
+    email: 'admin.upta@gmail.com',
+    password: 'Admin2026!#Root',
+  },
+];
+
 // ─── Cuenta del administrador principal ───────────────
 type SeedUser = Omit<RegisteredUser, 'approvalStatus'> & { approvalStatus?: ApprovalStatus };
 
