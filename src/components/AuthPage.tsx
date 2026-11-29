@@ -160,14 +160,36 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     v.length >= 12 && /[a-z]/.test(v) && /[A-Z]/.test(v) && /\d/.test(v) &&
     /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(v);
 
-  // Docentes disponibles para el Trayecto seleccionado
-  const availableTeachers = useMemo(
-    () => getTeachersByTrayecto(form.trayecto),
-    [form.trayecto],
-  );
+  // Docentes asignados exclusivamente al Trayecto y Sección seleccionados
+  const availableTeachers = useMemo(() => {
+    const byTrayecto = getTeachersByTrayecto(form.trayecto);
+    if (!form.sectionId) return [];
+
+    const selectedSection = sections.find((s) => s.id === form.sectionId);
+    const secWithTeacher = selectedSection as (ApiSection & { teacher_id?: number | null }) | undefined;
+
+    return byTrayecto.filter((t) => {
+      const uWithSec = t as RegisteredUser & { section_id?: number | null; id?: number };
+      const teacherSecId = t.sectionId ?? uWithSec.section_id;
+      const matchesUserSection =
+        teacherSecId != null && Number(teacherSecId) === Number(form.sectionId);
+      const matchesSectionOwner =
+        secWithTeacher?.teacher_id != null &&
+        uWithSec.id != null &&
+        Number(uWithSec.id) === Number(secWithTeacher.teacher_id);
+      return matchesUserSection || matchesSectionOwner;
+    });
+  }, [form.trayecto, form.sectionId, sections]);
 
   useEffect(() => {
-    if (!form.teacherEmail && availableTeachers.length > 0) {
+    if (availableTeachers.length === 0) {
+      if (form.teacherEmail !== '') {
+        setForm((p) => ({ ...p, teacherEmail: '' }));
+      }
+      return;
+    }
+    const stillValid = availableTeachers.some((t) => t.email === form.teacherEmail);
+    if (!stillValid) {
       setForm((p) => ({ ...p, teacherEmail: availableTeachers[0].email }));
     }
   }, [availableTeachers, form.teacherEmail]);
@@ -369,49 +391,51 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
               {submitting ? 'Ingresando...' : 'Entrar al Laboratorio'}
             </button>
 
-            <div className="mt-5 bg-[#0e111a] border border-[#1f2430] rounded-2xl p-4">
-              <span className="text-[11px] font-bold text-[#a78bfa] font-ui block mb-2">
-                💡 Cuentas de Demostración por Rol
-              </span>
-              <p className="text-[10px] text-[#94a3b8] font-body leading-relaxed mb-3">
-                Pulsa una tarjeta para autocompletar las credenciales:
-              </p>
-              <div className="space-y-2">
-                {DEMO_CREDENTIALS.map((c) => {
-                  const m = ROLE_META[c.role];
-                  return (
-                    <button
-                      key={c.role}
-                      type="button"
-                      onClick={() => {
-                        setLoginEmail(c.email);
-                        setLoginPwd(c.password);
-                        setLoginErr('');
-                        playSound('click');
-                      }}
-                      className="w-full text-left bg-[#13161f] hover:bg-[#171a23] rounded-xl p-2.5 border border-[#1f2430] hover:border-[#7c3aed]/40 smooth-transition"
-                    >
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-sm">{m.icon}</span>
-                        <span className="text-[11px] font-bold font-ui" style={{ color: m.color }}>
-                          {m.label}
-                        </span>
-                      </div>
-                      <div className="font-terminal text-[10px] space-y-0.5 pl-6">
-                        <div className="flex justify-between gap-2">
-                          <span className="text-[#64748b]">Correo:</span>
-                          <span className="text-white truncate">{c.email}</span>
+            {DEMO_CREDENTIALS.length > 0 && (
+              <div className="mt-5 bg-[#0e111a] border border-[#1f2430] rounded-2xl p-4">
+                <span className="text-[11px] font-bold text-[#a78bfa] font-ui block mb-2">
+                  💡 Cuentas de Demostración por Rol
+                </span>
+                <p className="text-[10px] text-[#94a3b8] font-body leading-relaxed mb-3">
+                  Pulsa una tarjeta para autocompletar las credenciales:
+                </p>
+                <div className="space-y-2">
+                  {DEMO_CREDENTIALS.map((c) => {
+                    const m = ROLE_META[c.role];
+                    return (
+                      <button
+                        key={c.role}
+                        type="button"
+                        onClick={() => {
+                          setLoginEmail(c.email);
+                          setLoginPwd(c.password);
+                          setLoginErr('');
+                          playSound('click');
+                        }}
+                        className="w-full text-left bg-[#13161f] hover:bg-[#171a23] rounded-xl p-2.5 border border-[#1f2430] hover:border-[#7c3aed]/40 smooth-transition"
+                      >
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-sm">{m.icon}</span>
+                          <span className="text-[11px] font-bold font-ui" style={{ color: m.color }}>
+                            {m.label}
+                          </span>
                         </div>
-                        <div className="flex justify-between gap-2">
-                          <span className="text-[#64748b]">Clave:</span>
-                          <span className="text-[#22c55e]">{c.password}</span>
+                        <div className="font-terminal text-[10px] space-y-0.5 pl-6">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-[#64748b]">Correo:</span>
+                            <span className="text-white truncate">{c.email}</span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span className="text-[#64748b]">Clave:</span>
+                            <span className="text-[#22c55e]">{c.password}</span>
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
           </form>
         )}
 
@@ -606,12 +630,11 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                   value={form.trayecto}
                   onChange={(e) => {
                     const t = e.target.value;
-                    const firstTeacher = getTeachersByTrayecto(t)[0]?.email ?? '';
                     const firstSec = sections.find((s) => s.trayecto === t)?.id ?? null;
                     setForm((p) => ({
                       ...p,
                       trayecto: t,
-                      teacherEmail: firstTeacher,
+                      teacherEmail: '',
                       sectionId: firstSec,
                     }));
                     setErrs((p) => {
@@ -687,7 +710,7 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                   {availableTeachers.length === 0 ? (
                     <div className="bg-[#fbbf24]/10 border border-[#fbbf24]/30 rounded-xl px-3 py-2.5">
                       <p className="text-[10px] text-[#fbbf24] font-body">
-                        ⚠️ Sin docente asignado en {form.trayecto}.
+                        ⚠️ Sin docente asignado en esta sección.
                       </p>
                     </div>
                   ) : (
