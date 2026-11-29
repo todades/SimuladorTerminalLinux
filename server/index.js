@@ -240,6 +240,91 @@ async function initDatabase() {
   console.log("Todas las tablas del simulador verificadas en Neon PostgreSQL.");
 }
 
+async function ensureTeacherRecord(client, user) {
+  const teachersTableCheck = await client.query(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = 'teachers'
+    ) AS exists
+  `);
+
+  if (!teachersTableCheck.rows[0]?.exists) {
+    return user.id;
+  }
+
+  const colsRes = await client.query(`
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'teachers'
+  `);
+  const cols = new Set(colsRes.rows.map((r) => r.column_name));
+
+  if (cols.has("email")) {
+    const existingByEmail = await client.query(
+      `SELECT id FROM teachers WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+      [user.email]
+    );
+    if (existingByEmail.rows.length > 0) {
+      return existingByEmail.rows[0].id;
+    }
+  }
+
+  if (cols.has("user_id")) {
+    const existingByUser = await client.query(
+      `SELECT id FROM teachers WHERE user_id = $1 LIMIT 1`,
+      [user.id]
+    );
+    if (existingByUser.rows.length > 0) {
+      return existingByUser.rows[0].id;
+    }
+  }
+
+  const insertCols = [];
+  const insertVals = [];
+  const params = [];
+
+  const addCol = (col, val) => {
+    if (cols.has(col)) {
+      params.push(val);
+      insertCols.push(col);
+      insertVals.push(`$${params.length}`);
+    }
+  };
+
+  addCol("id", user.id);
+  addCol("user_id", user.id);
+  addCol("full_name", user.full_name);
+  addCol("email", user.email);
+  addCol("cedula", user.cedula);
+  addCol("trayecto", user.trayecto);
+  addCol("section_id", user.section_id);
+
+  if (insertCols.length === 0) {
+    return user.id;
+  }
+
+  const conflictTarget = cols.has("email") ? "(email)" : cols.has("id") ? "(id)" : "";
+  const sql = conflictTarget
+    ? `INSERT INTO teachers (${insertCols.join(", ")}) VALUES (${insertVals.join(", ")}) ON CONFLICT ${conflictTarget} DO NOTHING RETURNING id`
+    : `INSERT INTO teachers (${insertCols.join(", ")}) VALUES (${insertVals.join(", ")}) RETURNING id`;
+
+  const inserted = await client.query(sql, params);
+  if (inserted.rows[0]?.id) {
+    return inserted.rows[0].id;
+  }
+
+  if (cols.has("email")) {
+    const refetched = await client.query(
+      `SELECT id FROM teachers WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+      [user.email]
+    );
+    if (refetched.rows[0]?.id) return refetched.rows[0].id;
+  }
+
+  return user.id;
+}
+
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
@@ -430,6 +515,7 @@ app.patch("/api/users/:email/role", async (req, res) => {
 });
 
 app.patch("/api/users/:email/approval", async (req, res) => {
+  const client = await pool.connect();
   try {
     const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
     const { approval_status, trayecto, section_id } = req.body || {};
@@ -438,11 +524,14 @@ app.patch("/api/users/:email/approval", async (req, res) => {
       return res.status(400).json({ error: "Estado de aprobación inválido" });
     }
 
-    const currentRes = await pool.query(
+    await client.query("BEGIN");
+
+    const currentRes = await client.query(
       `SELECT * FROM users WHERE LOWER(email) = $1`,
       [email]
     );
     if (currentRes.rows.length === 0) {
+      await client.query("ROLLBACK");
       return res.status(404).json({ error: "Usuario no encontrado" });
     }
 
@@ -451,7 +540,7 @@ app.patch("/api/users/:email/approval", async (req, res) => {
     const nextSectionId =
       section_id !== undefined ? section_id : currentUser.section_id;
 
-    const result = await pool.query(
+    const result = await client.query(
       `UPDATE users
        SET approval_status = $1, trayecto = $2, section_id = $3
        WHERE LOWER(email) = $4
@@ -461,22 +550,29 @@ app.patch("/api/users/:email/approval", async (req, res) => {
     const updatedUser = result.rows[0];
 
     if (updatedUser.role === "profesor") {
+      const teacherRefId = await ensureTeacherRecord(client, updatedUser);
+
       if (approval_status === "approved" && updatedUser.section_id) {
-        await pool.query(`UPDATE sections SET teacher_id = $1 WHERE id = $2`, [
-          updatedUser.id,
+        await client.query(`UPDATE sections SET teacher_id = $1 WHERE id = $2`, [
+          teacherRefId,
           updatedUser.section_id,
         ]);
       } else if (approval_status === "rejected") {
-        await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [
-          updatedUser.id,
-        ]);
+        await client.query(
+          `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1 OR teacher_id = $2`,
+          [teacherRefId, updatedUser.id]
+        );
       }
     }
 
+    await client.query("COMMIT");
     return res.json({ user: updatedUser });
   } catch (err) {
+    await client.query("ROLLBACK");
     console.error("Error en PATCH /api/users/:email/approval:", err);
     return res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 
