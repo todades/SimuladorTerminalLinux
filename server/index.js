@@ -325,6 +325,32 @@ async function ensureTeacherRecord(client, user) {
   return user.id;
 }
 
+app.get("/api/students", async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        st.id,
+        st.full_name,
+        st.email,
+        st.cedula,
+        st.trayecto,
+        st.section_id,
+        st.teacher_id,
+        st.mascot_name,
+        st.mascot_gender,
+        s.name AS section_name,
+        t.email AS teacher_email
+      FROM students st
+      LEFT JOIN sections s ON s.id = st.section_id
+      LEFT JOIN teachers t ON t.id = st.teacher_id
+      ORDER BY st.id DESC
+    `);
+    res.json({ students: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
