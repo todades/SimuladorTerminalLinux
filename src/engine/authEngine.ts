@@ -254,33 +254,6 @@ export const DEMO_CREDENTIALS: {
   },
 ];
 
-// ─── Cuenta del administrador principal ───────────────
-type SeedUser = Omit<RegisteredUser, 'approvalStatus'> & { approvalStatus?: ApprovalStatus };
-
-const DEMO_USERS: RegisteredUser[] = ([
-  {
-    nombre: 'Admin',
-    apellido: 'Sistema',
-    email: 'admin.upta@gmail.com',
-    cedula: '11223344',
-    trayecto: 'Trayecto IV',
-    genero: 'masculino',
-    telefono: '04161234567',
-    passwordHash: hashPassword('Admin2026!#Root'),
-    mascotSpecies: 'dragon',
-    mascotGender: 'masculino',
-    registeredAt: new Date().toISOString(),
-    role: 'administrador',
-    active: true,
-  },
-] as SeedUser[]).map((u) => ({ ...u, approvalStatus: u.approvalStatus ?? 'approved' }));
-
-export const DEMO_CREDENTIALS: {
-  role: UserRole;
-  email: string;
-  password: string;
-}[] = [];
-
 // ═══ Telemetría: registro de comandos y sesiones ═══════
 
 export function logCommand(entry: CommandLogEntry): void {
@@ -922,9 +895,11 @@ export function getUsersDb(): Record<string, RegisteredUser> {
     if (!parsed || typeof parsed !== 'object') return seedDb();
 
     let mutated = false;
-    if (!parsed[ROOT_ADMIN_EMAIL]) {
-      parsed[ROOT_ADMIN_EMAIL] = DEMO_USERS[0];
-      mutated = true;
+    for (const demo of DEMO_USERS) {
+      if (!parsed[demo.email.toLowerCase()]) {
+        parsed[demo.email.toLowerCase()] = demo;
+        mutated = true;
+      }
     }
     for (const key of Object.keys(parsed)) {
       if (!parsed[key].role) { parsed[key].role = 'estudiante'; mutated = true; }
