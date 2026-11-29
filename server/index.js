@@ -23,6 +23,7 @@ app.use(
 app.use(express.json());
 
 const ALLOWED_ROLES = ["estudiante", "profesor"];
+const ROOT_ADMIN_EMAIL = "admin.upta@gmail.com";
 
 async function initDatabase() {
   await pool.query(`
@@ -209,6 +210,33 @@ async function initDatabase() {
     }
   }
 
+  // Blindaje en PostgreSQL: impedir borrar o cambiar rol/correo del administrador principal
+  await pool.query(`
+    CREATE OR REPLACE FUNCTION protect_root_admin()
+    RETURNS TRIGGER AS $$
+    BEGIN
+      IF TG_OP = 'DELETE' AND LOWER(OLD.email) = '${ROOT_ADMIN_EMAIL}' THEN
+        RAISE EXCEPTION 'La cuenta del administrador principal no puede eliminarse.';
+      END IF;
+
+      IF TG_OP = 'UPDATE' AND LOWER(OLD.email) = '${ROOT_ADMIN_EMAIL}' THEN
+        IF NEW.role <> 'administrador' OR LOWER(NEW.email) <> '${ROOT_ADMIN_EMAIL}' THEN
+          RAISE EXCEPTION 'No se puede cambiar el rol ni el correo del administrador principal.';
+        END IF;
+      END IF;
+
+      RETURN COALESCE(NEW, OLD);
+    END;
+    $$ LANGUAGE plpgsql;
+
+    DROP TRIGGER IF EXISTS trg_protect_root_admin ON users;
+
+    CREATE TRIGGER trg_protect_root_admin
+    BEFORE UPDATE OR DELETE ON users
+    FOR EACH ROW
+    EXECUTE FUNCTION protect_root_admin();
+  `);
+
   console.log("Todas las tablas del simulador verificadas en Neon PostgreSQL.");
 }
 
@@ -347,6 +375,8 @@ app.get("/api/users", async (_req, res) => {
       FROM users u
       LEFT JOIN sections s ON s.id = u.section_id
       LEFT JOIN user_progress p ON p.user_id = u.id
+      WHERE LOWER(u.email) <> '${ROOT_ADMIN_EMAIL}'
+        AND u.role <> 'administrador'
       ORDER BY u.id DESC
     `);
     res.json({ users: result.rows });
@@ -359,6 +389,10 @@ app.patch("/api/users/:email/role", async (req, res) => {
   try {
     const email = req.params.email.trim().toLowerCase();
     const { role } = req.body;
+
+    if (email === ROOT_ADMIN_EMAIL) {
+      return res.status(403).json({ error: "El administrador principal no puede cambiar de rol" });
+    }
 
     if (!ALLOWED_ROLES.includes(role)) {
       return res
@@ -447,6 +481,10 @@ app.patch("/api/users/:email/approval", async (req, res) => {
 app.delete("/api/users/:email", async (req, res) => {
   try {
     const email = req.params.email.trim().toLowerCase();
+    if (email === ROOT_ADMIN_EMAIL) {
+      return res.status(403).json({ error: "La cuenta del administrador no puede eliminarse" });
+    }
+
     const existingRes = await pool.query(
       `SELECT id, email, role FROM users WHERE LOWER(email) = $1`,
       [email]
@@ -761,3 +799,4 @@ initDatabase()
     console.error("Error iniciando base de datos:", err);
     process.exit(1);
   });
+```[cite: 9]
