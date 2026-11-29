@@ -55,8 +55,10 @@ export default function SuperAdminPanel({
   const [sections, setSections] = useState<ApiSection[]>([]);
   // Flujo de autorización docente
   const [approveTarget, setApproveTarget] = useState<RegisteredUser | null>(null);
+  const [approving, setApproving] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<RegisteredUser | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   // Eliminación con previsualización de impacto
   const [delTarget, setDelTarget] = useState<RegisteredUser | null>(null);
   const [delImpact, setDelImpact] = useState<DeletionImpact | null>(null);
@@ -103,27 +105,41 @@ export default function SuperAdminPanel({
   // Marcar notificaciones como leídas al abrir el panel
   useEffect(() => { markNotificationsRead(currentEmail); }, [currentEmail]);
 
-  // ─── Autorización de docentes ──────────────────────
-  const handleApprove = () => {
-    if (!approveTarget) return;
-    const chosenTrayecto = approveTarget.trayecto || TRAYECTOS[0];
-    const res = approveTeacher(approveTarget.email, chosenTrayecto, currentEmail);
-    if (res.success) {
-      refresh();
-      setApproveTarget(null);
-      notify('ok', `✅ ${approveTarget.nombre} autorizado como docente (${chosenTrayecto}).`);
-    } else notify('err', res.error || 'No se pudo aprobar.');
+  // ─── Autorización de docentes (sincronizada con Neon) ─
+  const handleApprove = async () => {
+    if (!approveTarget || approving) return;
+    setApproving(true);
+    try {
+      const chosenTrayecto = approveTarget.trayecto || TRAYECTOS[0];
+      const res = await approveTeacher(approveTarget.email, chosenTrayecto, currentEmail);
+      if (res.success) {
+        refresh();
+        setApproveTarget(null);
+        notify('ok', `✅ ${approveTarget.nombre} autorizado como docente (${chosenTrayecto}).`);
+      } else {
+        notify('err', res.error || 'No se pudo aprobar.');
+      }
+    } finally {
+      setApproving(false);
+    }
   };
 
-  const handleReject = () => {
-    if (!rejectTarget) return;
-    const res = rejectTeacher(rejectTarget.email, currentEmail, rejectReason);
-    if (res.success) {
-      refresh();
-      setRejectTarget(null);
-      setRejectReason('');
-      notify('ok', 'Solicitud rechazada. Se notificó al solicitante.');
-    } else notify('err', res.error || 'No se pudo rechazar.');
+  const handleReject = async () => {
+    if (!rejectTarget || rejecting) return;
+    setRejecting(true);
+    try {
+      const res = await rejectTeacher(rejectTarget.email, currentEmail, rejectReason);
+      if (res.success) {
+        refresh();
+        setRejectTarget(null);
+        setRejectReason('');
+        notify('ok', 'Solicitud rechazada. Se notificó al solicitante.');
+      } else {
+        notify('err', res.error || 'No se pudo rechazar.');
+      }
+    } finally {
+      setRejecting(false);
+    }
   };
 
   const matchSearch = (u: RegisteredUser) => {
@@ -827,7 +843,7 @@ export default function SuperAdminPanel({
       {/* ═══ MODAL: Autorizar docente ═══ */}
       {approveTarget && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
-          onClick={() => setApproveTarget(null)}>
+          onClick={() => !approving && setApproveTarget(null)}>
           <div className="w-full max-w-md bg-[#13161f] border-2 border-[#22c55e]/40 rounded-2xl shadow-2xl overflow-hidden fade-up"
             onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-3.5 border-b border-[#1f2430] flex items-center gap-3"
@@ -841,7 +857,7 @@ export default function SuperAdminPanel({
                   {approveTarget.email}
                 </p>
               </div>
-              <button onClick={() => setApproveTarget(null)}
+              <button onClick={() => !approving && setApproveTarget(null)}
                 className="w-7 h-7 rounded-lg bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white text-xs">
                 ✕
               </button>
@@ -865,18 +881,20 @@ export default function SuperAdminPanel({
 
               <div className="bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-xl px-3 py-2.5">
                 <p className="text-[10px] text-[#22c55e] font-body leading-snug">
-                  Al autorizar, la cuenta se activará con el trayecto y sección indicados y el docente podrá iniciar sesión.
+                  Al autorizar, la cuenta se activará con el trayecto y sección indicados y el docente podrá iniciar sesión de inmediato.
                 </p>
               </div>
 
               <div className="flex gap-2">
-                <button onClick={() => setApproveTarget(null)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white text-sm font-semibold font-ui smooth-transition">
+                <button onClick={() => !approving && setApproveTarget(null)}
+                  disabled={approving}
+                  className="flex-1 py-2.5 rounded-xl bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white text-sm font-semibold font-ui smooth-transition disabled:opacity-50">
                   Cancelar
                 </button>
                 <button onClick={handleApprove}
-                  className="flex-[2] py-2.5 rounded-xl bg-[#22c55e] text-white text-sm font-bold font-ui hover:bg-[#16a34a] smooth-transition">
-                  ✅ Autorizar cuenta
+                  disabled={approving}
+                  className="flex-[2] py-2.5 rounded-xl bg-[#22c55e] text-white text-sm font-bold font-ui hover:bg-[#16a34a] smooth-transition disabled:opacity-60">
+                  {approving ? 'Autorizando...' : '✅ Autorizar cuenta'}
                 </button>
               </div>
             </div>
@@ -887,7 +905,7 @@ export default function SuperAdminPanel({
       {/* ═══ MODAL: Rechazar solicitud ═══ */}
       {rejectTarget && (
         <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
-          onClick={() => setRejectTarget(null)}>
+          onClick={() => !rejecting && setRejectTarget(null)}>
           <div className="w-full max-w-md bg-[#13161f] border-2 border-[#f87171]/40 rounded-2xl shadow-2xl overflow-hidden fade-up"
             onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-3.5 border-b border-[#1f2430] flex items-center gap-3"
@@ -899,7 +917,7 @@ export default function SuperAdminPanel({
                 </p>
                 <p className="text-[10px] text-[#64748b] font-body truncate">{rejectTarget.email}</p>
               </div>
-              <button onClick={() => setRejectTarget(null)}
+              <button onClick={() => !rejecting && setRejectTarget(null)}
                 className="w-7 h-7 rounded-lg bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white text-xs">
                 ✕
               </button>
@@ -919,13 +937,15 @@ export default function SuperAdminPanel({
                 />
               </div>
               <div className="flex gap-2">
-                <button onClick={() => setRejectTarget(null)}
-                  className="flex-1 py-2.5 rounded-xl bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white text-sm font-semibold font-ui smooth-transition">
+                <button onClick={() => !rejecting && setRejectTarget(null)}
+                  disabled={rejecting}
+                  className="flex-1 py-2.5 rounded-xl bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white text-sm font-semibold font-ui smooth-transition disabled:opacity-50">
                   Cancelar
                 </button>
                 <button onClick={handleReject}
-                  className="flex-[2] py-2.5 rounded-xl bg-[#f87171] text-white text-sm font-bold font-ui hover:bg-[#ef4444] smooth-transition">
-                  ❌ Rechazar solicitud
+                  disabled={rejecting}
+                  className="flex-[2] py-2.5 rounded-xl bg-[#f87171] text-white text-sm font-bold font-ui hover:bg-[#ef4444] smooth-transition disabled:opacity-60">
+                  {rejecting ? 'Rechazando...' : '❌ Rechazar solicitud'}
                 </button>
               </div>
             </div>
