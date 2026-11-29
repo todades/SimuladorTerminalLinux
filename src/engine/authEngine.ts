@@ -241,43 +241,6 @@ const DEMO_USERS: RegisteredUser[] = ([
   },
 ] as SeedUser[]).map((u) => ({ ...u, approvalStatus: u.approvalStatus ?? 'approved' }));
 
-// ─── Estudiantes de muestra distribuidos por docente ──
-const SEED_STUDENTS: {
-  n: string; a: string; mail: string; ci: string; tel: string;
-  tray: string; teacher: string; g: 'masculino' | 'femenino';
-  m: MascotSpecies; active?: boolean;
-}[] = [
-  { n: 'Pedro',    a: 'Linares',  mail: 'pedro.linares@gmail.com',   ci: '28111222', tel: '04121110001', tray: 'Trayecto I',   teacher: 'profesor.upta@gmail.com',        g: 'masculino', m: 'pinguino' },
-  { n: 'Lucía',    a: 'Ferrer',   mail: 'lucia.ferrer@gmail.com',    ci: '28222333', tel: '04121110002', tray: 'Trayecto I',   teacher: 'profesor.upta@gmail.com',        g: 'femenino',  m: 'zorro' },
-  { n: 'Daniel',   a: 'Ortega',   mail: 'daniel.ortega@gmail.com',   ci: '28333444', tel: '04121110003', tray: 'Trayecto I',   teacher: 'profesor.upta@gmail.com',        g: 'masculino', m: 'buho' },
-  { n: 'Camila',   a: 'Rojas',    mail: 'camila.rojas@gmail.com',    ci: '28444555', tel: '04121110004', tray: 'Trayecto II',  teacher: 'carlos.rondon.upta@gmail.com',   g: 'femenino',  m: 'dragon' },
-  { n: 'Andrés',   a: 'Salazar',  mail: 'andres.salazar@gmail.com',  ci: '28555666', tel: '04121110005', tray: 'Trayecto II',  teacher: 'carlos.rondon.upta@gmail.com',   g: 'masculino', m: 'pinguino' },
-  { n: 'Valentina',a: 'Núñez',    mail: 'valentina.nunez@gmail.com', ci: '28666777', tel: '04121110006', tray: 'Trayecto II',  teacher: 'carlos.rondon.upta@gmail.com',   g: 'femenino',  m: 'zorro', active: false },
-  { n: 'Jorge',    a: 'Bastidas', mail: 'jorge.bastidas@gmail.com',  ci: '28777888', tel: '04121110007', tray: 'Trayecto III', teacher: 'maria.perez.upta@gmail.com',     g: 'masculino', m: 'buho' },
-  { n: 'Isabella', a: 'Moreno',   mail: 'isabella.moreno@gmail.com', ci: '28888999', tel: '04121110008', tray: 'Trayecto III', teacher: 'maria.perez.upta@gmail.com',     g: 'femenino',  m: 'dragon' },
-  { n: 'Mateo',    a: 'Guerra',   mail: 'mateo.guerra@gmail.com',    ci: '28999000', tel: '04121110009', tray: 'Trayecto IV',  teacher: 'luis.mendoza.upta@gmail.com',    g: 'masculino', m: 'pinguino' },
-  { n: 'Sofía',    a: 'Acosta',   mail: 'sofia.acosta@gmail.com',    ci: '29000111', tel: '04121110010', tray: 'Trayecto IV',  teacher: 'luis.mendoza.upta@gmail.com',    g: 'femenino',  m: 'zorro' },
-];
-
-for (const s of SEED_STUDENTS) {
-  DEMO_USERS.push({
-    nombre: s.n, apellido: s.a, email: s.mail, cedula: s.ci,
-    trayecto: s.tray, genero: s.g, telefono: s.tel,
-    passwordHash: hashPassword('Estudiante2026!#'),
-    mascotSpecies: s.m, mascotGender: s.g,
-    registeredAt: new Date().toISOString(),
-    role: 'estudiante', active: s.active !== false,
-    teacherEmail: s.teacher,
-    approvalStatus: 'approved',
-  });
-}
-
-export const DEMO_CREDENTIALS = [
-  { role: 'estudiante' as UserRole, email: 'estudiante.upta@gmail.com', password: 'Estudiante2026!#' },
-  { role: 'profesor' as UserRole,   email: 'profesor.upta@gmail.com',   password: 'Profesor2026!#' },
-  { role: 'administrador' as UserRole, email: 'admin.upta@gmail.com',   password: 'Admin2026!#Root' },
-];
-
 // ═══ Telemetría: registro de comandos y sesiones ═══════
 
 export function logCommand(entry: CommandLogEntry): void {
