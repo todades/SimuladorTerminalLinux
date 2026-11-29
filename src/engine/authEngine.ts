@@ -1469,7 +1469,10 @@ export function adminUpdateUser(
   const session = getCurrentSession();
   if (session?.email === key) setCurrentSession(db[key]);
 
-  export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: string): AuthResult {
+  return { success: true, user: db[key] };
+}
+
+export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: string): AuthResult {
   const db = getUsersDb();
   const emailLower = email.trim().toLowerCase();
   const existing = db[emailLower];
