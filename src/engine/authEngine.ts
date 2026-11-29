@@ -1507,3 +1507,62 @@ export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: s
   setCurrentSession(existing);
   return { success: true, user: existing };
 }
+
+export async function syncStudentsFromApi(): Promise<RegisteredUser[]> {
+  const baseUrl = getApiBaseUrl();
+  const resp = await fetch(`${baseUrl}/api/students`, {
+    credentials: 'include',
+  });
+  if (!resp.ok) return [];
+  const data = await resp.json();
+  const rows: Array<{
+    id?: number;
+    full_name?: string;
+    email?: string;
+    cedula?: string;
+    trayecto?: string;
+    section_id?: number | null;
+    teacher_email?: string | null;
+    mascot_name?: string;
+    mascot_gender?: string;
+  }> = Array.isArray(data?.students) ? data.students : [];
+
+  const db = getUsersDb();
+  const mapped: RegisteredUser[] = [];
+
+  for (const row of rows) {
+    const emailLower = (row.email || '').trim().toLowerCase();
+    if (!emailLower) continue;
+
+    const parts = (row.full_name || 'Estudiante').trim().split(/\s+/);
+    const nombre = parts[0] || 'Estudiante';
+    const apellido = parts.slice(1).join(' ');
+
+    const existing = db[emailLower];
+    const userObj: RegisteredUser = {
+      id: row.id ?? existing?.id,
+      nombre,
+      apellido,
+      email: emailLower,
+      cedula: (row.cedula || existing?.cedula || '').trim(),
+      trayecto: row.trayecto || existing?.trayecto || 'Trayecto I',
+      sectionId: row.section_id ?? existing?.sectionId ?? null,
+      genero: existing?.genero || 'masculino',
+      telefono: existing?.telefono || '',
+      passwordHash: existing?.passwordHash || '',
+      mascotSpecies: (row.mascot_name as MascotSpecies) || existing?.mascotSpecies || 'pinguino',
+      mascotGender: (row.mascot_gender as MascotGender) || existing?.mascotGender || 'masculino',
+      registeredAt: existing?.registeredAt || new Date().toISOString(),
+      role: 'estudiante',
+      active: existing?.active ?? true,
+      approvalStatus: 'approved',
+      teacherEmail: row.teacher_email?.trim().toLowerCase() || existing?.teacherEmail || null,
+    };
+
+    db[emailLower] = userObj;
+    mapped.push(userObj);
+  }
+
+  saveUsersDb(db);
+  return mapped;
+}
