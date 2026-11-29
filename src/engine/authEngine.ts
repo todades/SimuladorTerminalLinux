@@ -261,7 +261,7 @@ function getApiBaseUrl(): string {
     typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string> }).env
       ? ((import.meta as { env?: Record<string, string> }).env?.VITE_API_URL || '').trim()
       : '';
-  return envUrl.replace(/\/+$/, '');
+  return envUrl.replace(/\/+$/, '').replace(/\/api$/i, '');
 }
 
 async function syncApprovalWithApi(payload: {
