@@ -799,4 +799,3 @@ initDatabase()
     console.error("Error iniciando base de datos:", err);
     process.exit(1);
   });
-```[cite: 9]
