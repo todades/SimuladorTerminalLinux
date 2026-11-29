@@ -1346,4 +1346,3 @@ export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: s
   setCurrentSession(existing);
   return { success: true, user: existing };
 }
-```[cite: 10]
