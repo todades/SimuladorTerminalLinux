@@ -387,7 +387,7 @@ app.get("/api/users", async (_req, res) => {
 
 app.patch("/api/users/:email/role", async (req, res) => {
   try {
-    const email = req.params.email.trim().toLowerCase();
+    const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
     const { role } = req.body;
 
     if (email === ROOT_ADMIN_EMAIL) {
@@ -431,8 +431,9 @@ app.patch("/api/users/:email/role", async (req, res) => {
 
 app.patch("/api/users/:email/approval", async (req, res) => {
   try {
-    const email = req.params.email.trim().toLowerCase();
-    const { approval_status, trayecto, section_id } = req.body;
+    const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
+    const { approval_status, trayecto, section_id } = req.body || {};
+
     if (!["approved", "rejected", "pending"].includes(approval_status)) {
       return res.status(400).json({ error: "Estado de aprobación inválido" });
     }
@@ -472,15 +473,16 @@ app.patch("/api/users/:email/approval", async (req, res) => {
       }
     }
 
-    res.json({ user: updatedUser });
+    return res.json({ user: updatedUser });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error("Error en PATCH /api/users/:email/approval:", err);
+    return res.status(500).json({ error: err.message });
   }
 });
 
 app.delete("/api/users/:email", async (req, res) => {
   try {
-    const email = req.params.email.trim().toLowerCase();
+    const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
     if (email === ROOT_ADMIN_EMAIL) {
       return res.status(403).json({ error: "La cuenta del administrador no puede eliminarse" });
     }
