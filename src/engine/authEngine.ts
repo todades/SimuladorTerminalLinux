@@ -288,29 +288,46 @@ async function syncApprovalWithApi(payload: {
   }
 
   const baseUrl = getApiBaseUrl();
-  const url = `${baseUrl}/api/users/${encodeURIComponent(payload.email)}/approval`;
-  const resp = await fetch(url, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({
-      approval_status: payload.approval_status,
-      trayecto: payload.trayecto,
-      section_id: payload.section_id,
-    }),
-  });
+  const encodedEmail = encodeURIComponent(payload.email.trim().toLowerCase());
+  const candidates = [
+    `${baseUrl}/api/users/${encodedEmail}/approval`,
+    `${baseUrl}/api/teachers/${encodedEmail}/approval`,
+    `${baseUrl}/api/admin/users/${encodedEmail}/approval`,
+  ];
 
-  if (!resp.ok) {
-    let msg = `Error ${resp.status} al sincronizar aprobación con la base de datos.`;
-    try {
-      const errData = await resp.json();
-      if (errData?.error) msg = errData.error;
-    } catch { /* ignore */ }
-    throw new Error(msg);
+  let lastError = 'No se pudo sincronizar aprobación con la base de datos.';
+
+  for (const url of candidates) {
+    const resp = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        approval_status: payload.approval_status,
+        trayecto: payload.trayecto,
+        section_id: payload.section_id,
+      }),
+    });
+
+    if (resp.status === 404) {
+      lastError = `Error 404 al sincronizar aprobación con la base de datos (${url}).`;
+      continue;
+    }
+
+    if (!resp.ok) {
+      let msg = `Error ${resp.status} al sincronizar aprobación con la base de datos.`;
+      try {
+        const errData = await resp.json();
+        if (errData?.error) msg = errData.error;
+      } catch { /* ignore */ }
+      throw new Error(msg);
+    }
+
+    const data = await resp.json();
+    return (data?.user as ApiUser) ?? null;
   }
 
-  const data = await resp.json();
-  return (data?.user as ApiUser) ?? null;
+  throw new Error(lastError);
 }
 
 // ═══ Telemetría: registro de comandos y sesiones ═══════
