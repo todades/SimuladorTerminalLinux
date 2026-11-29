@@ -8,22 +8,26 @@ use Illuminate\Contracts\Validation\ValidationRule;
 /**
  * Teléfono móvil venezolano con prefijo de operadora autorizado.
  *
- *   0412 · Digitel
- *   0422 · Digitel
- *   0416 · Movilnet
- *   0424 · Movistar
+ * - 0412 · Digitel
+ * - 0422 · Digitel
+ * - 0414 · Movistar
+ * - 0424 · Movistar
+ * - 0416 · Movilnet
+ * - 0426 · Movilnet
  *
  * Formato: 11 dígitos sin separadores. Ejemplo: 04120000000
  */
 class VenezuelanPhone implements ValidationRule
 {
-    public const PREFIXES = ['0412', '0422', '0416', '0424'];
+    public const PREFIXES = ['0412', '0422', '0414', '0424', '0416', '0426'];
 
     public const OPERATORS = [
         '0412' => 'Digitel',
         '0422' => 'Digitel',
-        '0416' => 'Movilnet',
+        '0414' => 'Movistar',
         '0424' => 'Movistar',
+        '0416' => 'Movilnet',
+        '0426' => 'Movilnet',
     ];
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
