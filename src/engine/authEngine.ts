@@ -1469,5 +1469,21 @@ export function adminUpdateUser(
   const session = getCurrentSession();
   if (session?.email === key) setCurrentSession(db[key]);
 
-  return { success: true, user: db[key] };
+  export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: string): AuthResult {
+  const db = getUsersDb();
+  const emailLower = email.trim().toLowerCase();
+  const existing = db[emailLower];
+  if (!existing) {
+    return { success: false, error: 'Usuario no encontrado.' };
+  }
+
+  if (existing.passwordHash !== hashPassword(actualPwd)) {
+    return { success: false, error: 'La contraseña actual no es correcta.' };
+  }
+
+  existing.passwordHash = hashPassword(nuevaPwd);
+  db[emailLower] = existing;
+  saveUsersDb(db);
+  setCurrentSession(existing);
+  return { success: true, user: existing };
 }
