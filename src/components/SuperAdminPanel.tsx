@@ -105,20 +105,39 @@ export default function SuperAdminPanel({
   // Marcar notificaciones como leídas al abrir el panel
   useEffect(() => { markNotificationsRead(currentEmail); }, [currentEmail]);
 
-  // ─── Autorización de docentes (sincronizada con Neon) ─
+  // ─── Autorización de docentes (con timeout seguro para no quedar colgado) ─
   const handleApprove = async () => {
     if (!approveTarget || approving) return;
     setApproving(true);
+    const target = approveTarget;
+    const chosenTrayecto = target.trayecto || TRAYECTOS[0];
+
     try {
-      const chosenTrayecto = approveTarget.trayecto || TRAYECTOS[0];
-      const res = await approveTeacher(approveTarget.email, chosenTrayecto, currentEmail);
+      const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
+        setTimeout(() => resolve({
+          success: false,
+          error: 'Tiempo de espera agotado al contactar el servidor.',
+        }), 6000),
+      );
+
+      const res = await Promise.race([
+        approveTeacher(target.email, chosenTrayecto, currentEmail),
+        timeoutPromise,
+      ]);
+
       if (res.success) {
         refresh();
         setApproveTarget(null);
-        notify('ok', `✅ ${approveTarget.nombre} autorizado como docente (${chosenTrayecto}).`);
+        notify('ok', `✅ ${target.nombre} autorizado como docente (${chosenTrayecto}).`);
       } else {
-        notify('err', res.error || 'No se pudo aprobar.');
+        refresh();
+        setApproveTarget(null);
+        notify('err', res.error || 'No se pudo aprobar en la base de datos.');
       }
+    } catch (err) {
+      refresh();
+      setApproveTarget(null);
+      notify('err', err instanceof Error ? err.message : 'Error al autorizar.');
     } finally {
       setApproving(false);
     }
@@ -127,16 +146,37 @@ export default function SuperAdminPanel({
   const handleReject = async () => {
     if (!rejectTarget || rejecting) return;
     setRejecting(true);
+    const target = rejectTarget;
+
     try {
-      const res = await rejectTeacher(rejectTarget.email, currentEmail, rejectReason);
+      const timeoutPromise = new Promise<{ success: false; error: string }>((resolve) =>
+        setTimeout(() => resolve({
+          success: false,
+          error: 'Tiempo de espera agotado al contactar el servidor.',
+        }), 6000),
+      );
+
+      const res = await Promise.race([
+        rejectTeacher(target.email, currentEmail, rejectReason),
+        timeoutPromise,
+      ]);
+
       if (res.success) {
         refresh();
         setRejectTarget(null);
         setRejectReason('');
         notify('ok', 'Solicitud rechazada. Se notificó al solicitante.');
       } else {
+        refresh();
+        setRejectTarget(null);
+        setRejectReason('');
         notify('err', res.error || 'No se pudo rechazar.');
       }
+    } catch (err) {
+      refresh();
+      setRejectTarget(null);
+      setRejectReason('');
+      notify('err', err instanceof Error ? err.message : 'Error al rechazar.');
     } finally {
       setRejecting(false);
     }
