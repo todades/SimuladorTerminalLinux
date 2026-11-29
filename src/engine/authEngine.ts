@@ -180,66 +180,32 @@ function hashPassword(password: string): string {
   return `HASH_${Math.abs(hash).toString(16)}_${btoa(password).slice(0, 12)}`;
 }
 
-// ─── Cuentas demo: administrador, estudiante y docentes ──
+// ─── Cuenta del administrador principal ───────────────
 type SeedUser = Omit<RegisteredUser, 'approvalStatus'> & { approvalStatus?: ApprovalStatus };
 
 const DEMO_USERS: RegisteredUser[] = ([
   {
-    nombre: 'Estudiante', apellido: 'Prueba',
-    email: 'estudiante.upta@gmail.com', cedula: '12345678',
-    trayecto: 'Trayecto I', genero: 'masculino', telefono: '04121234567',
-    passwordHash: hashPassword('Estudiante2026!#'),
-    mascotSpecies: 'pinguino', mascotGender: 'masculino',
-    registeredAt: new Date().toISOString(),
-    role: 'estudiante', active: true,
-    teacherEmail: 'profesor.upta@gmail.com',
-  },
-  {
-    nombre: 'Docente', apellido: 'Prueba',
-    email: 'profesor.upta@gmail.com', cedula: '87654321',
-    trayecto: 'Trayecto I', genero: 'femenino', telefono: '04241234567',
-    passwordHash: hashPassword('Profesor2026!#'),
-    mascotSpecies: 'buho', mascotGender: 'femenino',
-    registeredAt: new Date().toISOString(),
-    role: 'profesor', active: true,
-  },
-  {
-    nombre: 'Carlos', apellido: 'Rondón',
-    email: 'carlos.rondon.upta@gmail.com', cedula: '15234567',
-    trayecto: 'Trayecto II', genero: 'masculino', telefono: '04227654321',
-    passwordHash: hashPassword('Profesor2026!#'),
-    mascotSpecies: 'zorro', mascotGender: 'masculino',
-    registeredAt: new Date().toISOString(),
-    role: 'profesor', active: true,
-  },
-  {
-    nombre: 'María', apellido: 'Pérez',
-    email: 'maria.perez.upta@gmail.com', cedula: '16345678',
-    trayecto: 'Trayecto III', genero: 'femenino', telefono: '04129876543',
-    passwordHash: hashPassword('Profesor2026!#'),
-    mascotSpecies: 'dragon', mascotGender: 'femenino',
-    registeredAt: new Date().toISOString(),
-    role: 'profesor', active: true,
-  },
-  {
-    nombre: 'Luis', apellido: 'Mendoza',
-    email: 'luis.mendoza.upta@gmail.com', cedula: '17456789',
-    trayecto: 'Trayecto IV', genero: 'masculino', telefono: '04165432198',
-    passwordHash: hashPassword('Profesor2026!#'),
-    mascotSpecies: 'pinguino', mascotGender: 'masculino',
-    registeredAt: new Date().toISOString(),
-    role: 'profesor', active: true,
-  },
-  {
-    nombre: 'Admin', apellido: 'Sistema',
-    email: 'admin.upta@gmail.com', cedula: '11223344',
-    trayecto: 'Trayecto IV', genero: 'masculino', telefono: '04161234567',
+    nombre: 'Admin',
+    apellido: 'Sistema',
+    email: 'admin.upta@gmail.com',
+    cedula: '11223344',
+    trayecto: 'Trayecto IV',
+    genero: 'masculino',
+    telefono: '04161234567',
     passwordHash: hashPassword('Admin2026!#Root'),
-    mascotSpecies: 'dragon', mascotGender: 'masculino',
+    mascotSpecies: 'dragon',
+    mascotGender: 'masculino',
     registeredAt: new Date().toISOString(),
-    role: 'administrador', active: true,
+    role: 'administrador',
+    active: true,
   },
 ] as SeedUser[]).map((u) => ({ ...u, approvalStatus: u.approvalStatus ?? 'approved' }));
+
+export const DEMO_CREDENTIALS: {
+  role: UserRole;
+  email: string;
+  password: string;
+}[] = [];
 
 // ═══ Telemetría: registro de comandos y sesiones ═══════
 
@@ -622,7 +588,9 @@ export interface GlobalMetrics {
 }
 
 export function getGlobalMetrics(): GlobalMetrics {
-  const all = Object.values(getUsersDb());
+  const all = Object.values(getUsersDb()).filter(
+    (u) => !isRootAdmin(u.email) && u.role !== 'administrador',
+  );
   const teachers = all.filter((u) => u.role === 'profesor');
   const students = all.filter((u) => u.role === 'estudiante');
 
@@ -643,7 +611,7 @@ export function getGlobalMetrics(): GlobalMetrics {
     activeToday: activeEmails.size,
     onlineNow: onlineEmails.size,
     unassignedStudents: getUnassignedStudents().length,
-    inactiveAccounts: all.filter((u) => !u.active && !isRootAdmin(u.email)).length,
+    inactiveAccounts: all.filter((u) => !u.active).length,
     byTrayecto: TRAYECTOS.map((t) => ({
       trayecto: t,
       teachers: teachers.filter((u) => u.trayecto === t).length,
@@ -698,18 +666,17 @@ export function stopImpersonation(): void {
 // ═══ Administración de usuarios (estudiante / docente) ══
 
 export function listAllUsers(): RegisteredUser[] {
-  return Object.values(getUsersDb()).sort((a, b) =>
-    a.nombre.localeCompare(b.nombre));
+  return Object.values(getUsersDb())
+    .filter((u) => !isRootAdmin(u.email) && u.role !== 'administrador')
+    .sort((a, b) => a.nombre.localeCompare(b.nombre));
 }
 
 export function listUsersByRole(): {
   profesores: RegisteredUser[];
   estudiantes: RegisteredUser[];
-  administrador: RegisteredUser | null;
 } {
   const all = listAllUsers();
   return {
-    administrador: all.find((u) => u.role === 'administrador') ?? null,
     profesores: all.filter((u) => u.role === 'profesor'),
     estudiantes: all.filter((u) => u.role === 'estudiante'),
   };
@@ -720,7 +687,7 @@ export function changeUserRole(email: string, role: UserRole): AuthResult {
   const key = email.trim().toLowerCase();
   if (!db[key]) return { success: false, error: 'Usuario no encontrado.' };
 
-  if (isRootAdmin(key)) {
+  if (isRootAdmin(key) || db[key].role === 'administrador') {
     return { success: false, error: 'El administrador principal no puede cambiar de rol.' };
   }
 
@@ -747,7 +714,7 @@ export function toggleUserActive(email: string): AuthResult {
   const db = getUsersDb();
   const key = email.trim().toLowerCase();
   if (!db[key]) return { success: false, error: 'Usuario no encontrado.' };
-  if (isRootAdmin(key)) {
+  if (isRootAdmin(key) || db[key].role === 'administrador') {
     return { success: false, error: 'La cuenta del administrador no puede desactivarse.' };
   }
   db[key].active = !db[key].active;
@@ -774,7 +741,7 @@ export function previewDeletion(email: string): DeletionImpact {
       isTeacher: false, orphanedStudents: 0, commandLogs: 0, messages: 0,
     };
   }
-  if (isRootAdmin(key)) {
+  if (isRootAdmin(key) || user.role === 'administrador') {
     return {
       canDelete: false, reason: 'La cuenta del administrador no puede eliminarse.',
       isTeacher: false, orphanedStudents: 0, commandLogs: 0, messages: 0,
@@ -797,7 +764,7 @@ export function deleteUser(email: string): AuthResult {
   const user = db[key];
 
   if (!user) return { success: false, error: 'Usuario no encontrado.' };
-  if (isRootAdmin(key)) {
+  if (isRootAdmin(key) || user.role === 'administrador') {
     return { success: false, error: 'La cuenta del administrador no puede eliminarse.' };
   }
 
@@ -837,7 +804,7 @@ export function toggleTeacherCascade(email: string, active: boolean): AuthResult
   const teacher = db[key];
 
   if (!teacher) return { success: false, error: 'Docente no encontrado.' };
-  if (isRootAdmin(key)) {
+  if (isRootAdmin(key) || teacher.role === 'administrador') {
     return { success: false, error: 'La cuenta del administrador no puede desactivarse.' };
   }
 
@@ -856,7 +823,10 @@ export function bulkToggleActive(emails: string[], active: boolean): number {
   let n = 0;
   for (const e of emails) {
     const key = e.trim().toLowerCase();
-    if (db[key] && !isRootAdmin(key)) { db[key].active = active; n++; }
+    if (db[key] && !isRootAdmin(key) && db[key].role !== 'administrador') {
+      db[key].active = active;
+      n++;
+    }
   }
   saveUsersDb(db);
   return n;
@@ -878,11 +848,9 @@ export function getUsersDb(): Record<string, RegisteredUser> {
     if (!parsed || typeof parsed !== 'object') return seedDb();
 
     let mutated = false;
-    for (const demo of DEMO_USERS) {
-      if (!parsed[demo.email.toLowerCase()]) {
-        parsed[demo.email.toLowerCase()] = demo;
-        mutated = true;
-      }
+    if (!parsed[ROOT_ADMIN_EMAIL]) {
+      parsed[ROOT_ADMIN_EMAIL] = DEMO_USERS[0];
+      mutated = true;
     }
     for (const key of Object.keys(parsed)) {
       if (!parsed[key].role) { parsed[key].role = 'estudiante'; mutated = true; }
@@ -1378,4 +1346,4 @@ export function updateUserPassword(email: string, actualPwd: string, nuevaPwd: s
   setCurrentSession(existing);
   return { success: true, user: existing };
 }
-
+```[cite: 10]
