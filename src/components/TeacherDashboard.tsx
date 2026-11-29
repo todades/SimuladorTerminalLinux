@@ -68,8 +68,9 @@ export default function TeacherDashboard({ teacher }: TeacherDashboardProps) {
     setThread(getThread(teacher.email, u.email));
     setSubject(''); setBody(''); setSendMsg(null);
     playSound('click');
-
-    const matchesTeacher = (s: RegisteredUser & { section_id?: number | null }) => {
+  };
+  
+const matchesTeacher = (s: RegisteredUser & { section_id?: number | null }) => {
   const sameTeacherEmail =
     s.teacherEmail &&
     s.teacherEmail.trim().toLowerCase() === teacher.email.trim().toLowerCase();
@@ -80,8 +81,7 @@ export default function TeacherDashboard({ teacher }: TeacherDashboardProps) {
     Number(s.section_id) === Number(teacher.sectionId);
 
   return Boolean(sameTeacherEmail || sameSection);
-  };
-
+};
   const handleSend = () => {
     if (!msgTarget) return;
     const res = sendMessage(teacher, msgTarget.email, subject, body);
