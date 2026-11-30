@@ -679,9 +679,21 @@ export function getAllTeachers(): RegisteredUser[] {
 }
 
 export function getStudentsByTeacher(teacherEmail: string): RegisteredUser[] {
+  const db = getUsersDb();
   const key = teacherEmail.trim().toLowerCase();
-  return Object.values(getUsersDb())
-    .filter((u) => u.role === 'estudiante' && u.teacherEmail === key)
+  const teacher = db[key];
+
+  return Object.values(db)
+    .filter((u) => {
+      if (u.role !== 'estudiante') return false;
+      const byEmail = (u.teacherEmail || '').trim().toLowerCase() === key;
+      const bySection =
+        teacher?.sectionId != null &&
+        u.sectionId != null &&
+        Number(u.sectionId) === Number(teacher.sectionId) &&
+        (!u.teacherEmail || u.teacherEmail.trim().toLowerCase() === key);
+      return byEmail || bySection;
+    })
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
 }
 
