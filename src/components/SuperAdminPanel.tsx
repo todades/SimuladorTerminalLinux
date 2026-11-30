@@ -268,6 +268,26 @@ export default function SuperAdminPanel({
     } else notify('err', res.error || 'No se pudo suplantar.');
   };
 
+  import {
+  // ...tus otros imports existentes
+  syncStudentsFromApi,
+} from '../engine/authEngine';
+
+// Dentro del componente:
+useEffect(() => {
+  let active = true;
+  syncStudentsFromApi()
+    .then(() => {
+      if (active) refresh();
+    })
+    .catch(() => {
+      // ignora error de red si no hay conexión
+    });
+  return () => {
+    active = false;
+  };
+}, [refresh]);
+
   // ─── Fila de estudiante ────────────────────────────
   const StudentRow = ({ s }: { s: RegisteredUser }) => {
     const levels = loadLevels(s.email);
