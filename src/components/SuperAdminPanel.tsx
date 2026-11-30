@@ -12,30 +12,11 @@ import {
   startImpersonation, getPendingTeachers, approveTeacher, rejectTeacher,
   getNotifications, markNotificationsRead, dismissNotification,
   previewDeletion, toggleTeacherCascade, DeletionImpact, adminUpdateUser,
+  syncStudentsFromApi,
 } from '../engine/authEngine';
 import { createDefaultLevels, calculateProgress, MissionLevel } from '../engine/progressEngine';
 import { api, ApiSection } from '../services/api';
 import { playSound } from '../utils/soundSynth';
-import {
-  // ...tus otros imports existentes
-  syncStudentsFromApi,
-} from '../engine/authEngine';
-
-// Dentro del componente:
-useEffect(() => {
-  let active = true;
-  syncStudentsFromApi()
-    .then(() => {
-      if (active) refresh();
-    })
-    .catch(() => {
-      // ignora error de red si no hay conexión
-    });
-  return () => {
-    active = false;
-  };
-}, [refresh]);
-
 
 interface SuperAdminPanelProps {
   currentEmail: string;
@@ -84,6 +65,20 @@ export default function SuperAdminPanel({
   const [delImpact, setDelImpact] = useState<DeletionImpact | null>(null);
 
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    let active = true;
+    syncStudentsFromApi()
+      .then(() => {
+        if (active) refresh();
+      })
+      .catch(() => {
+        // ignora error de red si no hay conexión
+      });
+    return () => {
+      active = false;
+    };
+  }, [refresh]);
 
   const notify = useCallback((type: 'ok' | 'err', msg: string) => {
     setToast({ type, msg });
@@ -288,7 +283,6 @@ export default function SuperAdminPanel({
     } else notify('err', res.error || 'No se pudo suplantar.');
   };
 
- 
   // ─── Fila de estudiante ────────────────────────────
   const StudentRow = ({ s }: { s: RegisteredUser }) => {
     const levels = loadLevels(s.email);
