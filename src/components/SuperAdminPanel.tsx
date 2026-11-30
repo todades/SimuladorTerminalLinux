@@ -16,8 +16,7 @@ import {
 import { createDefaultLevels, calculateProgress, MissionLevel } from '../engine/progressEngine';
 import { api, ApiSection } from '../services/api';
 import { playSound } from '../utils/soundSynth';
-
- import {
+import {
   // ...tus otros imports existentes
   syncStudentsFromApi,
 } from '../engine/authEngine';
