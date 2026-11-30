@@ -689,10 +689,11 @@ app.post("/api/progress", async (req, res) => {
       completed_steps = [],
       progress_percent = 0,
       current_level = 1,
-    } = req.body;
+    } = req.body || {};
 
-    let studentId = user_id ? Number(user_id) : null;
+    let studentId = null;
 
+    // 1. Priorizar búsqueda por correo en students
     if (email) {
       const byEmail = await pool.query(
         `SELECT id FROM students WHERE LOWER(email) = $1 LIMIT 1`,
@@ -703,8 +704,19 @@ app.post("/api/progress", async (req, res) => {
       }
     }
 
+    // 2. Si no llegó email, validar que user_id exista en students
+    if (!studentId && user_id) {
+      const byId = await pool.query(
+        `SELECT id FROM students WHERE id = $1 LIMIT 1`,
+        [Number(user_id)]
+      );
+      if (byId.rows.length > 0) {
+        studentId = byId.rows[0].id;
+      }
+    }
+
     if (!studentId) {
-      return res.status(404).json({ error: "Estudiante no encontrado en la tabla students" });
+      return res.status(404).json({ error: "Estudiante no encontrado en students" });
     }
 
     const result = await pool.query(
@@ -718,6 +730,7 @@ app.post("/api/progress", async (req, res) => {
        RETURNING *`,
       [studentId, JSON.stringify(completed_steps), progress_percent, current_level]
     );
+
     res.json({ progress: result.rows[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
