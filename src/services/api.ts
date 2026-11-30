@@ -27,12 +27,12 @@ export interface ApiUser {
 }
 
 export interface ApiProgress {
-  id: number;
+  id?: number;
   user_id: number;
   completed_steps: string[];
   progress_percent: number;
   current_level: number;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface RegisterPayload {
@@ -48,16 +48,21 @@ export interface RegisterPayload {
 
 export interface SaveProgressPayload {
   user_id: number;
+  email?: string;
   completed_steps: string[];
   progress_percent: number;
   current_level: number;
 }
 
-const RAW_API_URL =
-  (import.meta.env.VITE_API_URL as string | undefined) ||
-  'http://localhost:3001/api';
+function resolveApiBaseUrl(): string {
+  const raw =
+    (import.meta.env.VITE_API_URL as string | undefined)?.trim() ||
+    'http://localhost:3001/api';
+  const cleaned = raw.replace(/\/+$/, '');
+  return /\/api$/i.test(cleaned) ? cleaned : `${cleaned}/api`;
+}
 
-const API_BASE_URL = RAW_API_URL.replace(/\/+$/, '');
+const API_BASE_URL = resolveApiBaseUrl();
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
@@ -110,11 +115,21 @@ export const api = {
   },
 
   async saveProgress(payload: SaveProgressPayload): Promise<ApiProgress> {
-    const res = await request<{ progress: ApiProgress }>('/progress', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return res.progress;
+    try {
+      const res = await request<{ progress: ApiProgress }>('/progress', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      return res.progress;
+    } catch {
+      // No interrumpir el progreso del estudiante si la sincronización remota falla
+      return {
+        user_id: payload.user_id,
+        completed_steps: payload.completed_steps,
+        progress_percent: payload.progress_percent,
+        current_level: payload.current_level,
+      };
+    }
   },
 
   async getUsers(): Promise<ApiUser[]> {
