@@ -42,19 +42,47 @@ async function initDatabase() {
       full_name VARCHAR(150) NOT NULL,
       email VARCHAR(150) UNIQUE NOT NULL,
       cedula VARCHAR(40),
-      role VARCHAR(30) DEFAULT 'estudiante',
+      role VARCHAR(30) DEFAULT 'administrador',
       trayecto VARCHAR(50),
       section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL,
       approval_status VARCHAR(30) DEFAULT 'approved',
-      mascot_name VARCHAR(40) DEFAULT 'Tux',
-      mascot_gender VARCHAR(20) DEFAULT 'neutro',
+      mascot_name VARCHAR(40) DEFAULT 'dragon',
+      mascot_gender VARCHAR(20) DEFAULT 'masculino',
+      last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS teachers (
+      id SERIAL PRIMARY KEY,
+      full_name VARCHAR(150) NOT NULL,
+      email VARCHAR(150) UNIQUE NOT NULL,
+      cedula VARCHAR(40),
+      trayecto VARCHAR(50),
+      section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL,
+      approval_status VARCHAR(30) DEFAULT 'pending',
+      mascot_name VARCHAR(40) DEFAULT 'buho',
+      mascot_gender VARCHAR(20) DEFAULT 'femenino',
+      last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS students (
+      id SERIAL PRIMARY KEY,
+      full_name VARCHAR(150) NOT NULL,
+      email VARCHAR(150) UNIQUE NOT NULL,
+      cedula VARCHAR(40),
+      trayecto VARCHAR(50),
+      section_id INTEGER REFERENCES sections(id) ON DELETE SET NULL,
+      teacher_id INTEGER REFERENCES teachers(id) ON DELETE SET NULL,
+      mascot_name VARCHAR(40) DEFAULT 'pinguino',
+      mascot_gender VARCHAR(20) DEFAULT 'masculino',
       last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS user_progress (
       id SERIAL PRIMARY KEY,
-      user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      user_id INTEGER UNIQUE REFERENCES students(id) ON DELETE CASCADE,
       completed_steps JSONB DEFAULT '[]'::jsonb,
       progress_percent INTEGER DEFAULT 0,
       current_level INTEGER DEFAULT 1,
@@ -63,7 +91,7 @@ async function initDatabase() {
 
     CREATE TABLE IF NOT EXISTS command_logs (
       id SERIAL PRIMARY KEY,
-      user_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      user_email VARCHAR(150) NOT NULL,
       command TEXT NOT NULL,
       success BOOLEAN DEFAULT TRUE,
       step_completed VARCHAR(120),
@@ -72,7 +100,7 @@ async function initDatabase() {
 
     CREATE TABLE IF NOT EXISTS study_sessions (
       id SERIAL PRIMARY KEY,
-      user_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      user_email VARCHAR(150) NOT NULL,
       started_at BIGINT NOT NULL,
       ended_at BIGINT,
       command_count INTEGER DEFAULT 0,
@@ -82,9 +110,9 @@ async function initDatabase() {
 
     CREATE TABLE IF NOT EXISTS messages (
       id VARCHAR(80) PRIMARY KEY,
-      from_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      from_email VARCHAR(150) NOT NULL,
       from_name VARCHAR(150) NOT NULL,
-      to_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      to_email VARCHAR(150) NOT NULL,
       subject VARCHAR(200) NOT NULL,
       body TEXT NOT NULL,
       sent_at BIGINT NOT NULL,
@@ -96,11 +124,27 @@ async function initDatabase() {
       type VARCHAR(40) NOT NULL,
       title VARCHAR(200) NOT NULL,
       body TEXT NOT NULL,
-      target_email VARCHAR(150) NOT NULL REFERENCES users(email) ON DELETE CASCADE,
+      target_email VARCHAR(150) NOT NULL,
       related_email VARCHAR(150),
       created_at BIGINT NOT NULL,
       read BOOLEAN DEFAULT FALSE
     );
+  `);
+
+  // Asegurar que la FK de user_progress apunte a students(id)
+  await pool.query(`
+    ALTER TABLE user_progress DROP CONSTRAINT IF EXISTS user_progress_user_id_fkey;
+    DELETE FROM user_progress WHERE user_id NOT IN (SELECT id FROM students);
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'user_progress_student_id_fkey'
+      ) THEN
+        ALTER TABLE user_progress
+          ADD CONSTRAINT user_progress_student_id_fkey
+          FOREIGN KEY (user_id) REFERENCES students(id) ON DELETE CASCADE;
+      END IF;
+    END $$;
   `);
 
   const defaultSections = [
@@ -136,81 +180,15 @@ async function initDatabase() {
     }
   }
 
-  const seedAccounts = [
-    {
-      full_name: "Admin Sistema",
-      email: "admin.upta@gmail.com",
-      cedula: "11223344",
-      role: "administrador",
-      trayecto: "Trayecto IV",
-      section_name: null,
-      approval_status: "approved",
-      mascot_name: "dragon",
-      mascot_gender: "masculino",
-    },
-    {
-      full_name: "Estudiante Prueba",
-      email: "estudiante.upta@gmail.com",
-      cedula: "12345678",
-      role: "estudiante",
-      trayecto: "Trayecto I",
-      section_name: "Sección 1",
-      approval_status: "approved",
-      mascot_name: "pinguino",
-      mascot_gender: "masculino",
-    },
-    {
-      full_name: "Docente Prueba",
-      email: "profesor.upta@gmail.com",
-      cedula: "87654321",
-      role: "profesor",
-      trayecto: "Trayecto I",
-      section_name: "Sección 1",
-      approval_status: "approved",
-      mascot_name: "buho",
-      mascot_gender: "femenino",
-    },
-  ];
+  // Admin raíz en users
+  await pool.query(
+    `INSERT INTO users (full_name, email, cedula, role, trayecto, section_id, approval_status, mascot_name, mascot_gender)
+     VALUES ('Admin Sistema', $1, '11223344', 'administrador', 'Trayecto IV', NULL, 'approved', 'dragon', 'masculino')
+     ON CONFLICT (email) DO NOTHING`,
+    [ROOT_ADMIN_EMAIL]
+  );
 
-  for (const acc of seedAccounts) {
-    let sectionId = null;
-    if (acc.section_name) {
-      const secRes = await pool.query(
-        "SELECT id FROM sections WHERE name = $1 AND trayecto = $2 LIMIT 1",
-        [acc.section_name, acc.trayecto]
-      );
-      sectionId = secRes.rows[0]?.id ?? null;
-    }
-
-    const inserted = await pool.query(
-      `INSERT INTO users (full_name, email, cedula, role, trayecto, section_id, approval_status, mascot_name, mascot_gender)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (email) DO NOTHING
-       RETURNING id`,
-      [
-        acc.full_name,
-        acc.email,
-        acc.cedula,
-        acc.role,
-        acc.trayecto,
-        sectionId,
-        acc.approval_status,
-        acc.mascot_name,
-        acc.mascot_gender,
-      ]
-    );
-
-    if (inserted.rows.length > 0) {
-      await pool.query(
-        `INSERT INTO user_progress (user_id, completed_steps, progress_percent, current_level)
-         VALUES ($1, '[]'::jsonb, 0, 1)
-         ON CONFLICT (user_id) DO NOTHING`,
-        [inserted.rows[0].id]
-      );
-    }
-  }
-
-  // Blindaje en PostgreSQL: impedir borrar o cambiar rol/correo del administrador principal
+  // Blindaje en PostgreSQL para el administrador principal
   await pool.query(`
     CREATE OR REPLACE FUNCTION protect_root_admin()
     RETURNS TRIGGER AS $$
@@ -237,152 +215,10 @@ async function initDatabase() {
     EXECUTE FUNCTION protect_root_admin();
   `);
 
-  console.log("Todas las tablas del simulador verificadas en Neon PostgreSQL.");
+  console.log("Tablas students, teachers, users y user_progress verificadas en Neon.");
 }
 
-async function ensureTeacherRecord(client, user) {
-  const teachersTableCheck = await client.query(`
-    SELECT EXISTS (
-      SELECT 1
-      FROM information_schema.tables
-      WHERE table_schema = 'public' AND table_name = 'teachers'
-    ) AS exists
-  `);
-
-  if (!teachersTableCheck.rows[0]?.exists) {
-    return user.id;
-  }
-
-  const colsRes = await client.query(`
-    SELECT column_name
-    FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'teachers'
-  `);
-  const cols = new Set(colsRes.rows.map((r) => r.column_name));
-
-  if (cols.has("email")) {
-    const existingByEmail = await client.query(
-      `SELECT id FROM teachers WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-      [user.email]
-    );
-    if (existingByEmail.rows.length > 0) {
-      return existingByEmail.rows[0].id;
-    }
-  }
-
-  if (cols.has("user_id")) {
-    const existingByUser = await client.query(
-      `SELECT id FROM teachers WHERE user_id = $1 LIMIT 1`,
-      [user.id]
-    );
-    if (existingByUser.rows.length > 0) {
-      return existingByUser.rows[0].id;
-    }
-  }
-
-  const insertCols = [];
-  const insertVals = [];
-  const params = [];
-
-  const addCol = (col, val) => {
-    if (cols.has(col)) {
-      params.push(val);
-      insertCols.push(col);
-      insertVals.push(`$${params.length}`);
-    }
-  };
-
-  addCol("id", user.id);
-  addCol("user_id", user.id);
-  addCol("full_name", user.full_name);
-  addCol("email", user.email);
-  addCol("cedula", user.cedula);
-  addCol("trayecto", user.trayecto);
-  addCol("section_id", user.section_id);
-
-  if (insertCols.length === 0) {
-    return user.id;
-  }
-
-  const conflictTarget = cols.has("email") ? "(email)" : cols.has("id") ? "(id)" : "";
-  const sql = conflictTarget
-    ? `INSERT INTO teachers (${insertCols.join(", ")}) VALUES (${insertVals.join(", ")}) ON CONFLICT ${conflictTarget} DO NOTHING RETURNING id`
-    : `INSERT INTO teachers (${insertCols.join(", ")}) VALUES (${insertVals.join(", ")}) RETURNING id`;
-
-  const inserted = await client.query(sql, params);
-  if (inserted.rows[0]?.id) {
-    return inserted.rows[0].id;
-  }
-
-  if (cols.has("email")) {
-    const refetched = await client.query(
-      `SELECT id FROM teachers WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-      [user.email]
-    );
-    if (refetched.rows[0]?.id) return refetched.rows[0].id;
-  }
-
-  return user.id;
-}
-
-app.get("/api/progress", async (req, res) => {
-  try {
-    const email =
-      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
-
-    const baseQuery = `
-      SELECT
-        u.id AS user_id,
-        u.full_name,
-        u.email,
-        u.cedula,
-        u.trayecto,
-        u.section_id,
-        COALESCE(p.current_level, 1) AS current_level,
-        COALESCE(p.progress_percent, 0) AS progress_percent,
-        COALESCE(p.completed_steps, '[]'::jsonb) AS completed_steps,
-        p.updated_at
-      FROM users u
-      LEFT JOIN user_progress p ON p.user_id = u.id
-      WHERE u.role = 'estudiante'
-    `;
-
-    const result = email
-      ? await pool.query(`${baseQuery} AND LOWER(u.email) = $1 ORDER BY u.full_name ASC`, [email])
-      : await pool.query(`${baseQuery} ORDER BY u.full_name ASC`);
-
-    res.json({ progress: result.rows });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get("/api/students", async (_req, res) => {
-  try {
-    const result = await pool.query(`
-      SELECT
-        st.id,
-        st.full_name,
-        st.email,
-        st.cedula,
-        st.trayecto,
-        st.section_id,
-        st.teacher_id,
-        st.mascot_name,
-        st.mascot_gender,
-        s.name AS section_name,
-        t.email AS teacher_email
-      FROM students st
-      LEFT JOIN sections s ON s.id = st.section_id
-      LEFT JOIN teachers t ON t.id = st.teacher_id
-      ORDER BY st.id DESC
-    `);
-    res.json({ students: result.rows });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
+// ─── HEALTH ────────────────────────────────────────────
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
@@ -420,8 +256,61 @@ app.get("/api/sections", async (req, res) => {
   }
 });
 
-// ─── AUTH Y USUARIOS ───────────────────────────────────
+// ─── LISTADOS SEPARADOS: STUDENTS & TEACHERS ───────────
+app.get("/api/students", async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        st.id,
+        st.full_name,
+        st.email,
+        st.cedula,
+        st.trayecto,
+        st.section_id,
+        st.teacher_id,
+        st.mascot_name,
+        st.mascot_gender,
+        st.last_seen,
+        st.created_at,
+        s.name AS section_name,
+        t.email AS teacher_email,
+        t.full_name AS teacher_name,
+        COALESCE(p.progress_percent, 0) AS progress_percent,
+        COALESCE(p.current_level, 1) AS current_level,
+        COALESCE(p.completed_steps, '[]'::jsonb) AS completed_steps,
+        p.updated_at AS progress_updated_at
+      FROM students st
+      LEFT JOIN sections s ON s.id = st.section_id
+      LEFT JOIN teachers t ON t.id = st.teacher_id
+      LEFT JOIN user_progress p ON p.user_id = st.id
+      ORDER BY st.id DESC
+    `);
+    res.json({ students: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/teachers", async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        t.*,
+        s.name AS section_name,
+        s.trayecto AS section_trayecto
+      FROM teachers t
+      LEFT JOIN sections s ON s.id = t.section_id
+      ORDER BY t.id DESC
+    `);
+    res.json({ teachers: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── REGISTRO SEPARADO (students vs teachers) ─────────
 app.post("/api/auth/register", async (req, res) => {
+  const client = await pool.connect();
   try {
     const {
       full_name,
@@ -430,8 +319,8 @@ app.post("/api/auth/register", async (req, res) => {
       role = "estudiante",
       trayecto,
       section_id = null,
-      mascot_name = "Tux",
-      mascot_gender = "neutro",
+      mascot_name = "pinguino",
+      mascot_gender = "masculino",
     } = req.body;
 
     if (!ALLOWED_ROLES.includes(role)) {
@@ -443,84 +332,212 @@ app.post("/api/auth/register", async (req, res) => {
     const emailNormalized = String(email || "").trim().toLowerCase();
     const cedulaNormalized = String(cedula || "").trim();
 
-    const existing = await pool.query(
-      "SELECT id FROM users WHERE LOWER(email) = $1",
+    if (!emailNormalized || !full_name) {
+      return res.status(400).json({ error: "Nombre y correo son obligatorios" });
+    }
+
+    // Verificar duplicados de correo en students, teachers y users
+    const emailDup = await client.query(
+      `SELECT email FROM students WHERE LOWER(email) = $1
+       UNION ALL
+       SELECT email FROM teachers WHERE LOWER(email) = $1
+       UNION ALL
+       SELECT email FROM users WHERE LOWER(email) = $1
+       LIMIT 1`,
       [emailNormalized]
     );
-    if (existing.rows.length > 0) {
+    if (emailDup.rows.length > 0) {
       return res.status(409).json({ error: "El correo ya está registrado" });
     }
 
     if (cedulaNormalized) {
-      const existingCedula = await pool.query(
-        "SELECT id FROM users WHERE cedula = $1 LIMIT 1",
+      const cedulaDup = await client.query(
+        `SELECT cedula FROM students WHERE cedula = $1
+         UNION ALL
+         SELECT cedula FROM teachers WHERE cedula = $1
+         UNION ALL
+         SELECT cedula FROM users WHERE cedula = $1
+         LIMIT 1`,
         [cedulaNormalized]
       );
-      if (existingCedula.rows.length > 0) {
+      if (cedulaDup.rows.length > 0) {
         return res.status(409).json({ error: "La cédula ya está registrada" });
       }
     }
 
-    const approvalStatus = role === "profesor" ? "pending" : "approved";
+    await client.query("BEGIN");
 
-    const result = await pool.query(
-      `INSERT INTO users (full_name, email, cedula, role, trayecto, section_id, approval_status, mascot_name, mascot_gender)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING *`,
+    if (role === "profesor") {
+      const tRes = await client.query(
+        `INSERT INTO teachers (full_name, email, cedula, trayecto, section_id, approval_status, mascot_name, mascot_gender)
+         VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7)
+         RETURNING *, 'profesor'::text AS role`,
+        [
+          full_name,
+          emailNormalized,
+          cedulaNormalized,
+          trayecto,
+          section_id,
+          mascot_name,
+          mascot_gender,
+        ]
+      );
+      await client.query("COMMIT");
+      return res.status(201).json({ user: tRes.rows[0] });
+    }
+
+    // Si es estudiante: buscar teacher_id de la sección seleccionada (si existe)
+    let teacherId = null;
+    if (section_id) {
+      const secRes = await client.query(
+        `SELECT teacher_id FROM sections WHERE id = $1 LIMIT 1`,
+        [section_id]
+      );
+      const candidateTeacherId = secRes.rows[0]?.teacher_id ?? null;
+      if (candidateTeacherId) {
+        const validTeacher = await client.query(
+          `SELECT id FROM teachers WHERE id = $1 LIMIT 1`,
+          [candidateTeacherId]
+        );
+        teacherId = validTeacher.rows[0]?.id ?? null;
+      }
+    }
+
+    const sRes = await client.query(
+      `INSERT INTO students (full_name, email, cedula, trayecto, section_id, teacher_id, mascot_name, mascot_gender)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *, 'estudiante'::text AS role, 'approved'::text AS approval_status`,
       [
         full_name,
         emailNormalized,
         cedulaNormalized,
-        role,
         trayecto,
         section_id,
-        approvalStatus,
+        teacherId,
         mascot_name,
         mascot_gender,
       ]
     );
 
-    const user = result.rows[0];
-    await pool.query(
+    const student = sRes.rows[0];
+
+    // Crear registro de progreso en la tabla aparte user_progress
+    await client.query(
       `INSERT INTO user_progress (user_id, completed_steps, progress_percent, current_level)
        VALUES ($1, '[]'::jsonb, 0, 1)
        ON CONFLICT (user_id) DO NOTHING`,
-      [user.id]
+      [student.id]
     );
 
-    res.status(201).json({ user });
+    await client.query("COMMIT");
+    return res.status(201).json({ user: student });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    await client.query("ROLLBACK");
+    return res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 
+// ─── LOGIN (busca en students, teachers y users) ───────
 app.post("/api/auth/login", async (req, res) => {
   try {
     const emailNormalized = String(req.body.email || "").trim().toLowerCase();
-    const result = await pool.query(
-      `UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE LOWER(email) = $1 RETURNING *`,
+
+    // 1. Buscar en students
+    const studentRes = await pool.query(
+      `UPDATE students
+       SET last_seen = CURRENT_TIMESTAMP
+       WHERE LOWER(email) = $1
+       RETURNING *, 'estudiante'::text AS role, 'approved'::text AS approval_status`,
       [emailNormalized]
     );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Usuario no encontrado" });
+    if (studentRes.rows.length > 0) {
+      return res.json({ user: studentRes.rows[0] });
     }
-    res.json({ user: result.rows[0] });
+
+    // 2. Buscar en teachers
+    const teacherRes = await pool.query(
+      `UPDATE teachers
+       SET last_seen = CURRENT_TIMESTAMP
+       WHERE LOWER(email) = $1
+       RETURNING *, 'profesor'::text AS role`,
+      [emailNormalized]
+    );
+    if (teacherRes.rows.length > 0) {
+      return res.json({ user: teacherRes.rows[0] });
+    }
+
+    // 3. Buscar en users (administrador)
+    const adminRes = await pool.query(
+      `UPDATE users
+       SET last_seen = CURRENT_TIMESTAMP
+       WHERE LOWER(email) = $1
+       RETURNING *`,
+      [emailNormalized]
+    );
+    if (adminRes.rows.length > 0) {
+      return res.json({ user: adminRes.rows[0] });
+    }
+
+    return res.status(404).json({ error: "Usuario no encontrado" });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: err.message });
   }
 });
 
+// ─── USUARIOS COMBINADOS PARA PANEL ADMIN ──────────────
 app.get("/api/users", async (_req, res) => {
   try {
     const result = await pool.query(`
-      SELECT u.*, s.name AS section_name, s.trayecto AS section_trayecto,
-             p.progress_percent, p.current_level, p.completed_steps, p.updated_at
-      FROM users u
-      LEFT JOIN sections s ON s.id = u.section_id
-      LEFT JOIN user_progress p ON p.user_id = u.id
-      WHERE LOWER(u.email) <> '${ROOT_ADMIN_EMAIL}'
-        AND u.role <> 'administrador'
-      ORDER BY u.id DESC
+      SELECT
+        st.id,
+        st.full_name,
+        st.email,
+        st.cedula,
+        'estudiante'::text AS role,
+        st.trayecto,
+        st.section_id,
+        'approved'::text AS approval_status,
+        st.mascot_name,
+        st.mascot_gender,
+        st.last_seen,
+        st.created_at,
+        s.name AS section_name,
+        s.trayecto AS section_trayecto,
+        COALESCE(p.progress_percent, 0) AS progress_percent,
+        COALESCE(p.current_level, 1) AS current_level,
+        COALESCE(p.completed_steps, '[]'::jsonb) AS completed_steps,
+        p.updated_at
+      FROM students st
+      LEFT JOIN sections s ON s.id = st.section_id
+      LEFT JOIN user_progress p ON p.user_id = st.id
+
+      UNION ALL
+
+      SELECT
+        t.id,
+        t.full_name,
+        t.email,
+        t.cedula,
+        'profesor'::text AS role,
+        t.trayecto,
+        t.section_id,
+        t.approval_status,
+        t.mascot_name,
+        t.mascot_gender,
+        t.last_seen,
+        t.created_at,
+        s.name AS section_name,
+        s.trayecto AS section_trayecto,
+        0 AS progress_percent,
+        1 AS current_level,
+        '[]'::jsonb AS completed_steps,
+        t.created_at AS updated_at
+      FROM teachers t
+      LEFT JOIN sections s ON s.id = t.section_id
+
+      ORDER BY created_at DESC
     `);
     res.json({ users: result.rows });
   } catch (err) {
@@ -528,50 +545,7 @@ app.get("/api/users", async (_req, res) => {
   }
 });
 
-app.patch("/api/users/:email/role", async (req, res) => {
-  try {
-    const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
-    const { role } = req.body;
-
-    if (email === ROOT_ADMIN_EMAIL) {
-      return res.status(403).json({ error: "El administrador principal no puede cambiar de rol" });
-    }
-
-    if (!ALLOWED_ROLES.includes(role)) {
-      return res
-        .status(400)
-        .json({ error: "Solo se permiten los roles 'estudiante' o 'profesor'" });
-    }
-
-    const currentRes = await pool.query(
-      `SELECT * FROM users WHERE LOWER(email) = $1`,
-      [email]
-    );
-    if (currentRes.rows.length === 0) {
-      return res.status(404).json({ error: "Usuario no encontrado" });
-    }
-
-    const currentUser = currentRes.rows[0];
-    if (currentUser.role === "administrador") {
-      return res.status(403).json({ error: "El administrador principal no puede cambiar de rol" });
-    }
-
-    if (currentUser.role === "profesor" && role === "estudiante") {
-      await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [
-        currentUser.id,
-      ]);
-    }
-
-    const result = await pool.query(
-      `UPDATE users SET role = $1 WHERE id = $2 RETURNING *`,
-      [role, currentUser.id]
-    );
-    res.json({ user: result.rows[0] });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
+// ─── APROBACIÓN DE DOCENTES EN TEACHERS ────────────────
 app.patch("/api/users/:email/approval", async (req, res) => {
   const client = await pool.connect();
   try {
@@ -585,55 +559,59 @@ app.patch("/api/users/:email/approval", async (req, res) => {
     await client.query("BEGIN");
 
     const currentRes = await client.query(
-      `SELECT * FROM users WHERE LOWER(email) = $1`,
+      `SELECT * FROM teachers WHERE LOWER(email) = $1`,
       [email]
     );
     if (currentRes.rows.length === 0) {
       await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Usuario no encontrado" });
+      return res.status(404).json({ error: "Docente no encontrado" });
     }
 
-    const currentUser = currentRes.rows[0];
-    const nextTrayecto = trayecto ?? currentUser.trayecto;
+    const currentTeacher = currentRes.rows[0];
+    const nextTrayecto = trayecto ?? currentTeacher.trayecto;
     const nextSectionId =
-      section_id !== undefined ? section_id : currentUser.section_id;
+      section_id !== undefined ? section_id : currentTeacher.section_id;
 
     const result = await client.query(
-      `UPDATE users
+      `UPDATE teachers
        SET approval_status = $1, trayecto = $2, section_id = $3
-       WHERE LOWER(email) = $4
-       RETURNING *`,
-      [approval_status, nextTrayecto, nextSectionId, email]
+       WHERE id = $4
+       RETURNING *, 'profesor'::text AS role`,
+      [approval_status, nextTrayecto, nextSectionId, currentTeacher.id]
     );
-    const updatedUser = result.rows[0];
+    const updatedTeacher = result.rows[0];
 
-    if (updatedUser.role === "profesor") {
-      const teacherRefId = await ensureTeacherRecord(client, updatedUser);
-
-      if (approval_status === "approved" && updatedUser.section_id) {
-        await client.query(`UPDATE sections SET teacher_id = $1 WHERE id = $2`, [
-          teacherRefId,
-          updatedUser.section_id,
-        ]);
-      } else if (approval_status === "rejected") {
-        await client.query(
-          `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1 OR teacher_id = $2`,
-          [teacherRefId, updatedUser.id]
-        );
-      }
+    if (approval_status === "approved" && updatedTeacher.section_id) {
+      await client.query(`UPDATE sections SET teacher_id = $1 WHERE id = $2`, [
+        updatedTeacher.id,
+        updatedTeacher.section_id,
+      ]);
+      await client.query(
+        `UPDATE students SET teacher_id = $1 WHERE section_id = $2`,
+        [updatedTeacher.id, updatedTeacher.section_id]
+      );
+    } else if (approval_status === "rejected") {
+      await client.query(
+        `UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`,
+        [updatedTeacher.id]
+      );
+      await client.query(
+        `UPDATE students SET teacher_id = NULL WHERE teacher_id = $1`,
+        [updatedTeacher.id]
+      );
     }
 
     await client.query("COMMIT");
-    return res.json({ user: updatedUser });
+    return res.json({ user: updatedTeacher });
   } catch (err) {
     await client.query("ROLLBACK");
-    console.error("Error en PATCH /api/users/:email/approval:", err);
     return res.status(500).json({ error: err.message });
   } finally {
     client.release();
   }
 });
 
+// ─── ELIMINAR USUARIO (de students o teachers) ────────
 app.delete("/api/users/:email", async (req, res) => {
   try {
     const email = decodeURIComponent(req.params.email || "").trim().toLowerCase();
@@ -641,42 +619,93 @@ app.delete("/api/users/:email", async (req, res) => {
       return res.status(403).json({ error: "La cuenta del administrador no puede eliminarse" });
     }
 
-    const existingRes = await pool.query(
-      `SELECT id, email, role FROM users WHERE LOWER(email) = $1`,
+    const delStudent = await pool.query(
+      `DELETE FROM students WHERE LOWER(email) = $1 RETURNING id, email`,
       [email]
     );
-    if (existingRes.rows.length === 0) {
-      return res.status(404).json({ error: "Usuario no encontrado" });
+    if (delStudent.rows.length > 0) {
+      return res.json({ deleted: true, user: delStudent.rows[0] });
     }
 
-    const targetUser = existingRes.rows[0];
-    if (targetUser.role === "administrador") {
-      return res.status(403).json({ error: "La cuenta del administrador no puede eliminarse" });
-    }
-
-    await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [
-      targetUser.id,
-    ]);
-
-    const result = await pool.query(
-      `DELETE FROM users WHERE id = $1 RETURNING id, email`,
-      [targetUser.id]
+    const teacherRes = await pool.query(
+      `SELECT id FROM teachers WHERE LOWER(email) = $1`,
+      [email]
     );
-    res.json({ deleted: true, user: result.rows[0] });
+    if (teacherRes.rows.length > 0) {
+      const teacherId = teacherRes.rows[0].id;
+      await pool.query(`UPDATE sections SET teacher_id = NULL WHERE teacher_id = $1`, [teacherId]);
+      await pool.query(`UPDATE students SET teacher_id = NULL WHERE teacher_id = $1`, [teacherId]);
+      const delTeacher = await pool.query(
+        `DELETE FROM teachers WHERE id = $1 RETURNING id, email`,
+        [teacherId]
+      );
+      return res.json({ deleted: true, user: delTeacher.rows[0] });
+    }
+
+    return res.status(404).json({ error: "Usuario no encontrado" });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── PROGRESO EN TABLA APARTE (user_progress -> students) ──
+app.get("/api/progress", async (req, res) => {
+  try {
+    const email =
+      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+
+    const baseQuery = `
+      SELECT
+        st.id AS student_id,
+        st.id AS user_id,
+        st.full_name,
+        st.email,
+        st.cedula,
+        st.trayecto,
+        st.section_id,
+        COALESCE(p.current_level, 1) AS current_level,
+        COALESCE(p.progress_percent, 0) AS progress_percent,
+        COALESCE(p.completed_steps, '[]'::jsonb) AS completed_steps,
+        p.updated_at
+      FROM students st
+      LEFT JOIN user_progress p ON p.user_id = st.id
+    `;
+
+    const result = email
+      ? await pool.query(`${baseQuery} WHERE LOWER(st.email) = $1 ORDER BY st.full_name ASC`, [email])
+      : await pool.query(`${baseQuery} ORDER BY st.full_name ASC`);
+
+    res.json({ progress: result.rows });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// ─── PROGRESO ──────────────────────────────────────────
 app.post("/api/progress", async (req, res) => {
   try {
     const {
       user_id,
+      email,
       completed_steps = [],
       progress_percent = 0,
       current_level = 1,
     } = req.body;
+
+    let studentId = user_id ? Number(user_id) : null;
+
+    if (email) {
+      const byEmail = await pool.query(
+        `SELECT id FROM students WHERE LOWER(email) = $1 LIMIT 1`,
+        [String(email).trim().toLowerCase()]
+      );
+      if (byEmail.rows.length > 0) {
+        studentId = byEmail.rows[0].id;
+      }
+    }
+
+    if (!studentId) {
+      return res.status(404).json({ error: "Estudiante no encontrado en la tabla students" });
+    }
 
     const result = await pool.query(
       `INSERT INTO user_progress (user_id, completed_steps, progress_percent, current_level, updated_at)
@@ -687,7 +716,7 @@ app.post("/api/progress", async (req, res) => {
          current_level = EXCLUDED.current_level,
          updated_at = CURRENT_TIMESTAMP
        RETURNING *`,
-      [user_id, JSON.stringify(completed_steps), progress_percent, current_level]
+      [studentId, JSON.stringify(completed_steps), progress_percent, current_level]
     );
     res.json({ progress: result.rows[0] });
   } catch (err) {
