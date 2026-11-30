@@ -325,6 +325,38 @@ async function ensureTeacherRecord(client, user) {
   return user.id;
 }
 
+app.get("/api/progress", async (req, res) => {
+  try {
+    const email =
+      typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
+
+    const baseQuery = `
+      SELECT
+        u.id AS user_id,
+        u.full_name,
+        u.email,
+        u.cedula,
+        u.trayecto,
+        u.section_id,
+        COALESCE(p.current_level, 1) AS current_level,
+        COALESCE(p.progress_percent, 0) AS progress_percent,
+        COALESCE(p.completed_steps, '[]'::jsonb) AS completed_steps,
+        p.updated_at
+      FROM users u
+      LEFT JOIN user_progress p ON p.user_id = u.id
+      WHERE u.role = 'estudiante'
+    `;
+
+    const result = email
+      ? await pool.query(`${baseQuery} AND LOWER(u.email) = $1 ORDER BY u.full_name ASC`, [email])
+      : await pool.query(`${baseQuery} ORDER BY u.full_name ASC`);
+
+    res.json({ progress: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get("/api/students", async (_req, res) => {
   try {
     const result = await pool.query(`
