@@ -155,13 +155,24 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
         };
       });
     }
+    // Opciones del desplegable del Estudiante: siempre de Sección A a Sección D,
+  // vinculadas a las secciones reales de la BD cuando existan
+  const studentSectionOptions = useMemo(() => {
     return SECTION_LETTERS.map((letter, idx) => {
+      const matched =
+        trayectoSections.find(
+          (s) =>
+            s.name.toLowerCase().endsWith(` ${letter.toLowerCase()}`) ||
+            s.name.toLowerCase().includes(`${idx + 1}`),
+        ) || trayectoSections[idx];
       const defaultTeacher = availableTeachers[idx % Math.max(availableTeachers.length, 1)];
       const teacherLabel = defaultTeacher
         ? `${defaultTeacher.nombre} ${defaultTeacher.apellido}`
-        : 'Docente UPTA';
+        : matched?.teacher_id
+          ? `Docente #${matched.teacher_id}`
+          : 'Sin docente titular';
       return {
-        id: -(idx + 1),
+        id: matched ? matched.id : -(idx + 1),
         label: `Sección ${letter} — Prof. ${teacherLabel}`,
       };
     });
