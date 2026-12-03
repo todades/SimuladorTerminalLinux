@@ -139,23 +139,7 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     [sections, form.trayecto],
   );
 
-  // Opciones combinadas para el desplegable del Estudiante (secciones de Neon + fallback A/B/C/D)
-  const studentSectionOptions = useMemo(() => {
-    if (trayectoSections.length > 0) {
-      return trayectoSections.map((sec, idx) => {
-        const defaultTeacher = availableTeachers[idx % Math.max(availableTeachers.length, 1)];
-        const teacherLabel = defaultTeacher
-          ? `${defaultTeacher.nombre} ${defaultTeacher.apellido}`
-          : sec.teacher_id
-            ? `Docente #${sec.teacher_id}`
-            : 'Sin docente titular';
-        return {
-          id: sec.id,
-          label: `${sec.name} — Prof. ${teacherLabel}`,
-        };
-      });
-    }
-    // Opciones del desplegable del Estudiante: siempre de Sección A a Sección D,
+  // Opciones del desplegable del Estudiante: siempre de Sección A a Sección D,
   // vinculadas a las secciones reales de la BD cuando existan
   const studentSectionOptions = useMemo(() => {
     return SECTION_LETTERS.map((letter, idx) => {
