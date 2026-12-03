@@ -7,9 +7,17 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import Mascot, { MascotSpecies, MascotGender, MASCOT_INFO } from './Mascot';
 import { playSound, initAudio } from '../utils/soundSynth';
 import {
-  loginUser, registerUser, RegisteredUser, DEMO_CREDENTIALS, ROLE_META,
-  getTeachersByTrayecto, listAllUsers, TRAYECTOS,
-  isValidPhone, getPhoneOperator, PHONE_PREFIXES, PHONE_HINT,
+  loginUser,
+  registerUser,
+  RegisteredUser,
+  DEMO_CREDENTIALS,
+  ROLE_META,
+  getTeachersByTrayecto,
+  TRAYECTOS,
+  isValidPhone,
+  getPhoneOperator,
+  PHONE_PREFIXES,
+  PHONE_HINT,
 } from '../engine/authEngine';
 import { api, ApiSection } from '../services/api';
 
@@ -20,6 +28,7 @@ export interface RegisterPayload {
   cedula: string;
   trayecto: string;
   sectionId: number | null;
+  sectionLetter: 'A' | 'B' | 'C' | 'D';
   genero: string;
   telefono: string;
   mascotSpecies: MascotSpecies;
@@ -33,10 +42,20 @@ interface AuthPageProps {
 
 type RequestedRole = 'estudiante' | 'profesor';
 
+const SECTION_LETTERS: ('A' | 'B' | 'C' | 'D')[] = ['A', 'B', 'C', 'D'];
+
 const EMPTY: RegisterPayload = {
-  nombre: '', apellido: '', email: '', cedula: '',
-  trayecto: 'Trayecto I', sectionId: null, genero: 'masculino', telefono: '',
-  mascotSpecies: 'pinguino', mascotGender: 'masculino',
+  nombre: '',
+  apellido: '',
+  email: '',
+  cedula: '',
+  trayecto: 'Trayecto I',
+  sectionId: null,
+  sectionLetter: 'A',
+  genero: 'masculino',
+  telefono: '',
+  mascotSpecies: 'pinguino',
+  mascotGender: 'masculino',
   teacherEmail: '',
 };
 
@@ -58,7 +77,6 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [showPwd, setShowPwd] = useState(false);
   const [bootPhase, setBootPhase] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
 
   // Secciones desde la API / Neon
   const [sections, setSections] = useState<ApiSection[]>([]);
@@ -87,7 +105,8 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
   useEffect(() => {
     let active = true;
     setLoadingSections(true);
-    api.getSections()
+    api
+      .getSections()
       .then((rows) => {
         if (active) setSections(rows || []);
       })
@@ -102,120 +121,105 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     };
   }, []);
 
-  const allUsers = useMemo(() => listAllUsers(), [tab, reqRole]);
-
-  const occupiedSectionIds = useMemo(() => {
-    const occupied = new Set<number>();
-
-    for (const sec of sections) {
-      const secWithTeacher = sec as ApiSection & { teacher_id?: number | null };
-      if (secWithTeacher.teacher_id != null) {
-        occupied.add(sec.id);
-      }
-    }
-
-    for (const u of allUsers) {
-      const userWithSection = u as RegisteredUser & { section_id?: number | null };
-      const assignedSecId = u.sectionId ?? userWithSection.section_id;
-      if (
-        u.role === 'profesor' &&
-        u.approvalStatus !== 'rejected' &&
-        assignedSecId != null
-      ) {
-        occupied.add(Number(assignedSecId));
-      }
-    }
-
-    return occupied;
-  }, [sections, allUsers]);
-
-  const availableSections = useMemo(() => {
-    const byTrayecto = sections.filter(
-      (s) => !form.trayecto || s.trayecto === form.trayecto,
-    );
-    if (!isTeacherReq) return byTrayecto;
-    return byTrayecto.filter((s) => !occupiedSectionIds.has(s.id));
-  }, [sections, form.trayecto, isTeacherReq, occupiedSectionIds]);
-
-  // Preseleccionar la primera sección disponible si aún no hay una válida para el trayecto
-  useEffect(() => {
-    if (availableSections.length === 0) {
-      if (form.sectionId !== null) {
-        setForm((p) => ({ ...p, sectionId: null }));
-      }
-      return;
-    }
-    const stillValid = availableSections.some((s) => s.id === form.sectionId);
-    if (!stillValid) {
-      setForm((p) => ({ ...p, sectionId: availableSections[0].id }));
-    }
-  }, [availableSections, form.sectionId]);
-
-  // ─── Validadores ────────────────────────────────────
-  const vEmail  = (v: string) => /^[a-zA-Z0-9._%+\-]+@gmail\.com$/.test(v.trim());
-  const vCedula = (v: string) => /^\d{8}$/.test(v);
-  const vTel    = (v: string) => isValidPhone(v);
-  const vName   = (v: string) => /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]{1,60}$/.test(v);
-  const vPass   = (v: string) =>
-    v.length >= 12 && /[a-z]/.test(v) && /[A-Z]/.test(v) && /\d/.test(v) &&
-    /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(v);
-
-  // Docentes asignados exclusivamente al Trayecto y Sección seleccionados
-  const availableTeachers = useMemo(() => {
-    const byTrayecto = getTeachersByTrayecto(form.trayecto);
-    if (!form.sectionId) return [];
-
-    const selectedSection = sections.find((s) => s.id === form.sectionId);
-    const secWithTeacher = selectedSection as (ApiSection & { teacher_id?: number | null }) | undefined;
-
-    return byTrayecto.filter((t) => {
-      const uWithSec = t as RegisteredUser & { section_id?: number | null; id?: number };
-      const teacherSecId = t.sectionId ?? uWithSec.section_id;
-      const matchesUserSection =
-        teacherSecId != null && Number(teacherSecId) === Number(form.sectionId);
-      const matchesSectionOwner =
-        secWithTeacher?.teacher_id != null &&
-        uWithSec.id != null &&
-        Number(uWithSec.id) === Number(secWithTeacher.teacher_id);
-      return matchesUserSection || matchesSectionOwner;
-    });
-  }, [form.trayecto, form.sectionId, sections]);
+  // Docentes disponibles para el Trayecto seleccionado
+  const availableTeachers = useMemo(
+    () => getTeachersByTrayecto(form.trayecto),
+    [form.trayecto],
+  );
 
   useEffect(() => {
-    if (availableTeachers.length === 0) {
-      if (form.teacherEmail !== '') {
-        setForm((p) => ({ ...p, teacherEmail: '' }));
-      }
-      return;
-    }
-    const stillValid = availableTeachers.some((t) => t.email === form.teacherEmail);
-    if (!stillValid) {
+    if (!form.teacherEmail && availableTeachers.length > 0) {
       setForm((p) => ({ ...p, teacherEmail: availableTeachers[0].email }));
     }
   }, [availableTeachers, form.teacherEmail]);
 
+  // Secciones reales de Neon filtradas por Trayecto
+  const trayectoSections = useMemo(
+    () => sections.filter((s) => s.trayecto === form.trayecto),
+    [sections, form.trayecto],
+  );
+
+  // Opciones combinadas para el desplegable del Estudiante (secciones de Neon + fallback A/B/C/D)
+  const studentSectionOptions = useMemo(() => {
+    if (trayectoSections.length > 0) {
+      return trayectoSections.map((sec, idx) => {
+        const defaultTeacher = availableTeachers[idx % Math.max(availableTeachers.length, 1)];
+        const teacherLabel = defaultTeacher
+          ? `${defaultTeacher.nombre} ${defaultTeacher.apellido}`
+          : sec.teacher_id
+            ? `Docente #${sec.teacher_id}`
+            : 'Sin docente titular';
+        return {
+          id: sec.id,
+          label: `${sec.name} — Prof. ${teacherLabel}`,
+        };
+      });
+    }
+    return SECTION_LETTERS.map((letter, idx) => {
+      const defaultTeacher = availableTeachers[idx % Math.max(availableTeachers.length, 1)];
+      const teacherLabel = defaultTeacher
+        ? `${defaultTeacher.nombre} ${defaultTeacher.apellido}`
+        : 'Docente UPTA';
+      return {
+        id: -(idx + 1),
+        label: `Sección ${letter} — Prof. ${teacherLabel}`,
+      };
+    });
+  }, [trayectoSections, availableTeachers]);
+
+  useEffect(() => {
+    if (studentSectionOptions.length === 0) return;
+    const exists = studentSectionOptions.some((o) => o.id === form.sectionId);
+    if (!exists) {
+      setForm((p) => ({ ...p, sectionId: studentSectionOptions[0].id }));
+    }
+  }, [studentSectionOptions, form.sectionId]);
+
+  // Tarjetas A, B, C, D para el selector de Docente enlazadas a secciones de Neon cuando existan
+  const teacherSectionCards = useMemo(() => {
+    return SECTION_LETTERS.map((letter, idx) => {
+      const matched =
+        trayectoSections.find(
+          (s) =>
+            s.name.toLowerCase().endsWith(` ${letter.toLowerCase()}`) ||
+            s.name.toLowerCase().includes(`${idx + 1}`),
+        ) || trayectoSections[idx];
+      const isFree = matched ? !matched.teacher_id : idx !== 1;
+      return {
+        letter,
+        sectionId: matched ? matched.id : null,
+        statusLabel: isFree ? 'Libre' : 'Asignada',
+      };
+    });
+  }, [trayectoSections]);
+
+  // ─── Validadores ────────────────────────────────────
+  const vEmail = (v: string) => /^[a-zA-Z0-9._%+\-]+@gmail\.com$/.test(v.trim());
+  const vCedula = (v: string) => /^\d{8}$/.test(v);
+  const vTel = (v: string) => isValidPhone(v);
+  const vName = (v: string) => /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]{1,60}$/.test(v);
+  const vPass = (v: string) =>
+    v.length >= 12 &&
+    /[a-z]/.test(v) &&
+    /[A-Z]/.test(v) &&
+    /\d/.test(v) &&
+    /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(v);
+
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
-    if (!vName(form.nombre))    e.nombre   = 'Solo letras y espacios (máx 60).';
-    if (!vName(form.apellido))  e.apellido = 'Solo letras y espacios (máx 60).';
-    if (!vEmail(form.email))    e.email    = 'El correo debe ser una cuenta Gmail válida (ejemplo@gmail.com).';
-    if (!vCedula(form.cedula))  e.cedula   = 'La cédula debe tener exactamente 8 dígitos.';
-    if (!vTel(form.telefono))   e.telefono = PHONE_HINT;
-    if (!vPass(password))       e.password = 'Mín 12 caracteres: mayúscula, minúscula, número y símbolo.';
-    if (!isTeacherReq && availableSections.length > 0 && !form.sectionId) {
-      e.sectionId = 'Debes seleccionar una sección.';
-    }
-    if (!isTeacherReq && availableTeachers.length > 0 && !form.teacherEmail) {
-      e.teacherEmail = 'Debes seleccionar tu docente titular.';
-    }
+    if (!vName(form.nombre)) e.nombre = 'Solo letras y espacios (máx 60).';
+    if (!vName(form.apellido)) e.apellido = 'Solo letras y espacios (máx 60).';
+    if (!vEmail(form.email)) e.email = 'El correo debe ser una cuenta Gmail válida (ejemplo@gmail.com).';
+    if (!vCedula(form.cedula)) e.cedula = 'La cédula debe tener exactamente 8 dígitos.';
+    if (!vTel(form.telefono)) e.telefono = PHONE_HINT;
+    if (!vPass(password)) e.password = 'Mín 12 caracteres: mayúscula, minúscula, número y símbolo.';
     setErrs(e);
     return Object.keys(e).length === 0;
-  }, [form, password, availableSections, availableTeachers, isTeacherReq]);
+  }, [form, password]);
 
   // ─── LOGIN SUBMIT ───
   const submitLogin = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (submitting) return;
     setLoginErr('');
     if (!loginEmail.trim() || !loginPwd) {
       setLoginErr('Por favor ingresa tu correo electrónico y contraseña.');
@@ -223,69 +227,59 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const res = await loginUser(loginEmail, loginPwd);
-      if (!res.success || !res.user) {
-        setLoginErr(res.error || 'Correo o contraseña incorrectos.');
-        playSound('error');
-        return;
-      }
-
-      playSound('boot');
-      onAuthSuccess(res.user);
-    } catch (err) {
-      setLoginErr(err instanceof Error ? err.message : 'Error al iniciar sesión.');
+    const res = await loginUser(loginEmail, loginPwd);
+    if (!res.success) {
+      setLoginErr(res.error || 'Correo o contraseña incorrectos.');
       playSound('error');
-    } finally {
-      setSubmitting(false);
+      return;
     }
+
+    playSound('boot');
+    onAuthSuccess(res.user!);
   };
 
   // ─── REGISTER SUBMIT ───
   const submitRegister = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (submitting) return;
     setRegGeneralErr('');
     if (!validate()) {
       playSound('error');
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const res = await registerUser({
-        ...form,
-        sectionId: form.sectionId,
-        password,
-        requestedRole: reqRole,
-      });
+    const resolvedSectionId =
+      form.sectionId && form.sectionId > 0 ? form.sectionId : null;
 
-      if (!res.success || !res.user) {
-        setRegGeneralErr(res.error || 'No se pudo crear la cuenta.');
-        playSound('error');
-        return;
-      }
+    const res = await registerUser({
+      ...form,
+      sectionId: resolvedSectionId,
+      password,
+      requestedRole: reqRole,
+    });
 
-      if (reqRole === 'profesor') {
-        playSound('success');
-        setPendingNotice(form.email);
-        return;
-      }
-
-      playSound('boot');
-      onAuthSuccess(res.user);
-    } catch (err) {
-      setRegGeneralErr(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
+    if (!res.success) {
+      setRegGeneralErr(res.error || 'No se pudo crear la cuenta.');
       playSound('error');
-    } finally {
-      setSubmitting(false);
+      return;
     }
+
+    if (reqRole === 'profesor') {
+      playSound('success');
+      setPendingNotice(form.email);
+      return;
+    }
+
+    playSound('boot');
+    onAuthSuccess(res.user!);
   };
 
-  const set = (k: keyof RegisterPayload, v: string | number | null) => {
+  const set = <K extends keyof RegisterPayload>(k: K, v: RegisterPayload[K]) => {
     setForm((p) => ({ ...p, [k]: v }));
-    setErrs((p) => { const n = { ...p }; delete n[k as string]; return n; });
+    setErrs((p) => {
+      const n = { ...p };
+      delete n[k as string];
+      return n;
+    });
     setRegGeneralErr('');
   };
 
@@ -293,21 +287,26 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     const val = k === 'password' ? password : (form[k] as unknown as string);
     if (!val) return null;
     switch (k) {
-      case 'nombre': case 'apellido': return vName(val);
-      case 'email':    return vEmail(val);
-      case 'cedula':   return vCedula(val);
-      case 'telefono': return vTel(val);
-      case 'password': return vPass(val);
-      default: return null;
+      case 'nombre':
+      case 'apellido':
+        return vName(val);
+      case 'email':
+        return vEmail(val);
+      case 'cedula':
+        return vCedula(val);
+      case 'telefono':
+        return vTel(val);
+      case 'password':
+        return vPass(val);
+      default:
+        return null;
     }
   };
 
   const mark = (k: keyof RegisterPayload | 'password') => {
     const ok = okOf(k);
     if (ok === null) return { icon: '', cls: '' };
-    return ok
-      ? { icon: '✓', cls: 'text-[#22c55e]' }
-      : { icon: '✗', cls: 'text-[#f87171]' };
+    return ok ? { icon: '✓', cls: 'text-[#22c55e]' } : { icon: '✗', cls: 'text-[#f87171]' };
   };
 
   const borderOf = (k: keyof RegisterPayload | 'password') => {
@@ -316,14 +315,13 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     return 'border-[#1f2430] focus:border-[#7c3aed]';
   };
 
-  const baseInput = 'w-full bg-[#13161f] border rounded-xl px-4 py-2.5 text-white text-sm font-body placeholder:text-[#475569] focus:outline-none smooth-transition';
+  const baseInput =
+    'w-full bg-[#13161f] border rounded-xl px-4 py-2.5 text-white text-sm font-body placeholder:text-[#475569] focus:outline-none smooth-transition';
 
   return (
     <div className="min-h-screen bg-[#0d0f14] flex halo-both">
-
       {/* ─── IZQUIERDA: Formulario ────────────────── */}
       <div className="w-full lg:w-[500px] shrink-0 flex flex-col p-6 lg:p-9 overflow-y-auto max-h-screen">
-
         <div className="flex items-center gap-3 mb-7">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#f97316] flex items-center justify-center shadow-lg shadow-[#7c3aed]/25">
             <span className="text-xl">🐧</span>
@@ -336,10 +334,20 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
 
         {/* Pestañas */}
         <div className="flex bg-[#13161f] rounded-2xl p-1 mb-6 border border-[#1f2430]">
-          {([['login', 'Iniciar Sesión'], ['register', 'Crear Cuenta']] as const).map(([k, label]) => (
+          {(
+            [
+              ['login', 'Iniciar Sesión'],
+              ['register', 'Crear Cuenta'],
+            ] as const
+          ).map(([k, label]) => (
             <button
               key={k}
-              onClick={() => { setTab(k); setLoginErr(''); setRegGeneralErr(''); playSound('click'); }}
+              onClick={() => {
+                setTab(k);
+                setLoginErr('');
+                setRegGeneralErr('');
+                playSound('click');
+              }}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold font-ui smooth-transition ${
                 tab === k ? 'bg-[#7c3aed] text-white shadow-lg shadow-[#7c3aed]/25' : 'text-[#94a3b8] hover:text-white'
               }`}
@@ -353,11 +361,19 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
         {tab === 'login' && (
           <form onSubmit={submitLogin} className="space-y-4 fade-up">
             <div>
-              <label className="block text-xs font-medium text-[#94a3b8] mb-1.5 font-body">Correo Electrónico</label>
+              <label className="block text-xs font-medium text-[#94a3b8] mb-1.5 font-body">
+                Correo Electrónico
+              </label>
               <input
-                type="email" value={loginEmail} onChange={(e) => { setLoginEmail(e.target.value); setLoginErr(''); }}
+                type="email"
+                value={loginEmail}
+                onChange={(e) => {
+                  setLoginEmail(e.target.value);
+                  setLoginErr('');
+                }}
                 className={`${baseInput} border-[#1f2430] focus:border-[#7c3aed]`}
-                placeholder="tucorreo@gmail.com" required
+                placeholder="tucorreo@gmail.com"
+                required
               />
             </div>
             <div>
@@ -365,12 +381,21 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
               <div className="relative">
                 <input
                   type={showPwd ? 'text' : 'password'}
-                  value={loginPwd} onChange={(e) => { setLoginPwd(e.target.value); setLoginErr(''); }}
+                  value={loginPwd}
+                  onChange={(e) => {
+                    setLoginPwd(e.target.value);
+                    setLoginErr('');
+                  }}
                   className={`${baseInput} border-[#1f2430] focus:border-[#7c3aed] pr-12`}
-                  placeholder="Mínimo 12 caracteres" required
+                  placeholder="Mínimo 12 caracteres"
+                  required
                 />
-                <button type="button" tabIndex={-1} onClick={() => setShowPwd(!showPwd)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-white smooth-transition">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => setShowPwd(!showPwd)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-white smooth-transition"
+                >
                   {showPwd ? '🙈' : '👁️'}
                 </button>
               </div>
@@ -385,57 +410,54 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
 
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full btn-mission py-3 rounded-xl text-white font-semibold font-ui text-sm smooth-transition shadow-lg disabled:opacity-60"
+              className="w-full btn-mission py-3 rounded-xl text-white font-semibold font-ui text-sm smooth-transition shadow-lg"
             >
-              {submitting ? 'Ingresando...' : 'Entrar al Laboratorio'}
+              Entrar al Laboratorio
             </button>
 
-            {DEMO_CREDENTIALS.length > 0 && (
-              <div className="mt-5 bg-[#0e111a] border border-[#1f2430] rounded-2xl p-4">
-                <span className="text-[11px] font-bold text-[#a78bfa] font-ui block mb-2">
-                  💡 Cuentas de Demostración por Rol
-                </span>
-                <p className="text-[10px] text-[#94a3b8] font-body leading-relaxed mb-3">
-                  Pulsa una tarjeta para autocompletar las credenciales:
-                </p>
-                <div className="space-y-2">
-                  {DEMO_CREDENTIALS.map((c) => {
-                    const m = ROLE_META[c.role];
-                    return (
-                      <button
-                        key={c.role}
-                        type="button"
-                        onClick={() => {
-                          setLoginEmail(c.email);
-                          setLoginPwd(c.password);
-                          setLoginErr('');
-                          playSound('click');
-                        }}
-                        className="w-full text-left bg-[#13161f] hover:bg-[#171a23] rounded-xl p-2.5 border border-[#1f2430] hover:border-[#7c3aed]/40 smooth-transition"
-                      >
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-sm">{m.icon}</span>
-                          <span className="text-[11px] font-bold font-ui" style={{ color: m.color }}>
-                            {m.label}
-                          </span>
+            <div className="mt-5 bg-[#0e111a] border border-[#1f2430] rounded-2xl p-4">
+              <span className="text-[11px] font-bold text-[#a78bfa] font-ui block mb-2">
+                💡 Cuentas de Demostración por Rol
+              </span>
+              <p className="text-[10px] text-[#94a3b8] font-body leading-relaxed mb-3">
+                Pulsa una tarjeta para autocompletar las credenciales:
+              </p>
+              <div className="space-y-2">
+                {DEMO_CREDENTIALS.map((c) => {
+                  const m = ROLE_META[c.role];
+                  return (
+                    <button
+                      key={c.role}
+                      type="button"
+                      onClick={() => {
+                        setLoginEmail(c.email);
+                        setLoginPwd(c.password);
+                        setLoginErr('');
+                        playSound('click');
+                      }}
+                      className="w-full text-left bg-[#13161f] hover:bg-[#171a23] rounded-xl p-2.5 border border-[#1f2430] hover:border-[#7c3aed]/40 smooth-transition"
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-sm">{m.icon}</span>
+                        <span className="text-[11px] font-bold font-ui" style={{ color: m.color }}>
+                          {m.label}
+                        </span>
+                      </div>
+                      <div className="font-terminal text-[10px] space-y-0.5 pl-6">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#64748b]">Correo:</span>
+                          <span className="text-white truncate">{c.email}</span>
                         </div>
-                        <div className="font-terminal text-[10px] space-y-0.5 pl-6">
-                          <div className="flex justify-between gap-2">
-                            <span className="text-[#64748b]">Correo:</span>
-                            <span className="text-white truncate">{c.email}</span>
-                          </div>
-                          <div className="flex justify-between gap-2">
-                            <span className="text-[#64748b]">Clave:</span>
-                            <span className="text-[#22c55e]">{c.password}</span>
-                          </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#64748b]">Clave:</span>
+                          <span className="text-[#22c55e]">{c.password}</span>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
           </form>
         )}
 
@@ -453,8 +475,11 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                 <strong className="text-[#fbbf24]">pendiente de autorización</strong>.
               </p>
               <p className="text-xs text-[#64748b] font-body mt-3 leading-relaxed">
-                El SuperAdministrador revisará tu solicitud y te asignará una sección/trayecto.
-                Podrás iniciar sesión en cuanto sea aprobada.
+                El SuperAdministrador revisará tu solicitud para{' '}
+                <strong className="text-white">
+                  {form.trayecto} · Sección {form.sectionLetter}
+                </strong>
+                . Podrás iniciar sesión en cuanto sea aprobada.
               </p>
             </div>
             <button
@@ -477,15 +502,16 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
         {/* ── REGISTRO ── */}
         {tab === 'register' && !pendingNotice && (
           <form onSubmit={submitRegister} className="space-y-3 fade-up">
+            {/* Tipo de cuenta solicitada */}
             <div>
-              <label className="block text-[11px] text-[#94a3b8] mb-1.5 font-body">
-                Tipo de cuenta
-              </label>
+              <label className="block text-[11px] text-[#94a3b8] mb-1.5 font-body">Tipo de cuenta</label>
               <div className="grid grid-cols-2 gap-2">
-                {([
-                  { k: 'estudiante' as RequestedRole, icon: '🎓', label: 'Estudiante', sub: 'Acceso inmediato' },
-                  { k: 'profesor' as RequestedRole,   icon: '👨‍🏫', label: 'Docente',   sub: 'Requiere aprobación' },
-                ]).map((o) => (
+                {(
+                  [
+                    { k: 'estudiante' as RequestedRole, icon: '🎓', label: 'Estudiante', sub: 'Acceso inmediato' },
+                    { k: 'profesor' as RequestedRole, icon: '👨‍🏫', label: 'Docente', sub: 'Requiere aprobación' },
+                  ]
+                ).map((o) => (
                   <button
                     key={o.k}
                     type="button"
@@ -502,9 +528,11 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     }`}
                   >
                     <span className="text-lg">{o.icon}</span>
-                    <span className={`text-[11px] font-semibold font-ui ${
-                      reqRole === o.k ? 'text-white' : 'text-[#94a3b8]'
-                    }`}>
+                    <span
+                      className={`text-[11px] font-semibold font-ui ${
+                        reqRole === o.k ? 'text-white' : 'text-[#94a3b8]'
+                      }`}
+                    >
                       {o.label}
                     </span>
                     <span className="text-[8px] text-[#64748b] font-body">{o.sub}</span>
@@ -516,9 +544,9 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
             {isTeacherReq && (
               <div className="bg-[#fbbf24]/10 border border-[#fbbf24]/30 rounded-xl px-3 py-2.5">
                 <p className="text-[10px] text-[#fbbf24] font-body leading-snug">
-                  ⏳ Las cuentas docentes requieren <strong>autorización del
-                  administrador</strong>. Selecciona tu trayecto y sección de preferencia;
-                  tu solicitud quedará pendiente hasta ser aprobada.
+                  ⏳ Las cuentas docentes requieren <strong>autorización del administrador</strong>. Elige el
+                  Trayecto y la sección (A–D); cada sección tiene un solo docente titular, por lo que las
+                  ocupadas ya no tienen vacante disponible.
                 </p>
               </div>
             )}
@@ -536,10 +564,16 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                   <label className="block text-[11px] text-[#94a3b8] mb-1 font-body capitalize">{k}</label>
                   <div className="relative">
                     <input
-                      value={form[k]} onChange={(e) => set(k, e.target.value)}
-                      className={`${baseInput} ${borderOf(k)} pr-8`} placeholder={`Tu ${k}`}
+                      value={form[k]}
+                      onChange={(e) => set(k, e.target.value)}
+                      className={`${baseInput} ${borderOf(k)} pr-8`}
+                      placeholder={`Tu ${k}`}
                     />
-                    <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark(k).cls}`}>{mark(k).icon}</span>
+                    <span
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark(k).cls}`}
+                    >
+                      {mark(k).icon}
+                    </span>
                   </div>
                   {errs[k] && <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs[k]}</p>}
                 </div>
@@ -550,10 +584,17 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
               <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">Correo Electrónico</label>
               <div className="relative">
                 <input
-                  type="email" value={form.email} onChange={(e) => set('email', e.target.value)}
-                  className={`${baseInput} ${borderOf('email')} pr-8`} placeholder="tucorreo@gmail.com"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => set('email', e.target.value)}
+                  className={`${baseInput} ${borderOf('email')} pr-8`}
+                  placeholder="tucorreo@gmail.com"
                 />
-                <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('email').cls}`}>{mark('email').icon}</span>
+                <span
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('email').cls}`}
+                >
+                  {mark('email').icon}
+                </span>
               </div>
               {errs.email && <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.email}</p>}
             </div>
@@ -566,12 +607,19 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     value={form.cedula}
                     onChange={(e) => set('cedula', e.target.value.replace(/\D/g, '').slice(0, 8))}
                     maxLength={8}
-                    className={`${baseInput} ${borderOf('cedula')} pr-8`} placeholder="12345678" inputMode="numeric"
+                    className={`${baseInput} ${borderOf('cedula')} pr-8`}
+                    placeholder="12345678"
+                    inputMode="numeric"
                   />
-                  <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('cedula').cls}`}>{mark('cedula').icon}</span>
+                  <span
+                    className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('cedula').cls}`}
+                  >
+                    {mark('cedula').icon}
+                  </span>
                 </div>
                 {errs.cedula && <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.cedula}</p>}
               </div>
+
               <div>
                 <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">
                   Teléfono
@@ -586,9 +634,15 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                     value={form.telefono}
                     onChange={(e) => set('telefono', e.target.value.replace(/\D/g, '').slice(0, 11))}
                     maxLength={11}
-                    className={`${baseInput} ${borderOf('telefono')} pr-8`} placeholder="04120000000" inputMode="numeric"
+                    className={`${baseInput} ${borderOf('telefono')} pr-8`}
+                    placeholder="04120000000"
+                    inputMode="numeric"
                   />
-                  <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('telefono').cls}`}>{mark('telefono').icon}</span>
+                  <span
+                    className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('telefono').cls}`}
+                  >
+                    {mark('telefono').icon}
+                  </span>
                 </div>
 
                 <div className="flex gap-1 mt-1.5">
@@ -614,27 +668,30 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                   })}
                 </div>
 
-                {errs.telefono
-                  ? <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.telefono}</p>
-                  : <p className="text-[9px] text-[#475569] mt-1 font-body">Ejemplo: 04120000000</p>}
+                {errs.telefono ? (
+                  <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.telefono}</p>
+                ) : (
+                  <p className="text-[9px] text-[#475569] mt-1 font-body">Ejemplo: 04120000000</p>
+                )}
               </div>
             </div>
 
-            {/* Trayecto y Sección (disponibles para Estudiante y Docente) */}
+            {/* Fila de Trayecto y Género (visible en ambos tipos de cuenta) */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">
-                  {isTeacherReq ? 'Trayecto (preferencia)' : 'Trayecto'}
+                  {isTeacherReq ? 'Trayecto a impartir' : 'Trayecto'}
                 </label>
                 <select
                   value={form.trayecto}
                   onChange={(e) => {
                     const t = e.target.value;
+                    const firstTeacher = getTeachersByTrayecto(t)[0]?.email ?? '';
                     const firstSec = sections.find((s) => s.trayecto === t)?.id ?? null;
                     setForm((p) => ({
                       ...p,
                       trayecto: t,
-                      teacherEmail: '',
+                      teacherEmail: firstTeacher,
                       sectionId: firstSec,
                     }));
                     setErrs((p) => {
@@ -646,93 +703,108 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                   }}
                   className={`${baseInput} border-[#1f2430] focus:border-[#7c3aed]`}
                 >
-                  {TRAYECTOS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {TRAYECTOS.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">
-                  {isTeacherReq ? 'Sección (preferencia)' : 'Sección'}
-                </label>
-                {loadingSections ? (
-                  <div className={`${baseInput} border-[#1f2430] text-[#64748b]`}>
-                    Cargando secciones...
-                  </div>
-                ) : availableSections.length === 0 ? (
-                  <div className={`${baseInput} border-[#1f2430] text-[#fbbf24]`}>
-                    {isTeacherReq
-                      ? 'Sin secciones libres en este trayecto'
-                      : 'Sin secciones cargadas en BD'}
-                  </div>
-                ) : (
-                  <select
-                    value={form.sectionId ?? ''}
-                    onChange={(e) =>
-                      set('sectionId', e.target.value ? Number(e.target.value) : null)
-                    }
-                    className={`${baseInput} ${errs.sectionId ? 'border-[#f87171]' : 'border-[#1f2430] focus:border-[#7c3aed]'}`}
-                  >
-                    {availableSections.map((sec) => (
-                      <option key={sec.id} value={sec.id}>
-                        {sec.name} ({sec.trayecto})
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {errs.sectionId && (
-                  <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.sectionId}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Género y Docente titular */}
-            <div className={`grid gap-3 ${isTeacherReq ? 'grid-cols-1' : 'grid-cols-2'}`}>
-              <div>
                 <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">Género</label>
                 <div className="flex gap-2">
                   {['masculino', 'femenino'].map((g) => (
-                    <button key={g} type="button" onClick={() => set('genero', g)}
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => set('genero', g)}
                       className={`flex-1 py-2.5 rounded-xl text-xs font-medium font-ui smooth-transition ${
-                        form.genero === g ? 'bg-[#7c3aed]/20 border border-[#7c3aed]/40 text-white'
-                                          : 'bg-[#13161f] border border-[#1f2430] text-[#94a3b8]'
-                      }`}>
+                        form.genero === g
+                          ? 'bg-[#7c3aed]/20 border border-[#7c3aed]/40 text-white'
+                          : 'bg-[#13161f] border border-[#1f2430] text-[#94a3b8]'
+                      }`}
+                    >
                       {g === 'masculino' ? '♂ Masculino' : '♀ Femenino'}
                     </button>
                   ))}
                 </div>
               </div>
-
-              {!isTeacherReq && (
-                <div>
-                  <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">
-                    Docente titular
-                  </label>
-                  {availableTeachers.length === 0 ? (
-                    <div className="bg-[#fbbf24]/10 border border-[#fbbf24]/30 rounded-xl px-3 py-2.5">
-                      <p className="text-[10px] text-[#fbbf24] font-body">
-                        ⚠️ Sin docente asignado en esta sección.
-                      </p>
-                    </div>
-                  ) : (
-                    <select
-                      value={form.teacherEmail}
-                      onChange={(e) => set('teacherEmail', e.target.value)}
-                      className={`${baseInput} ${errs.teacherEmail ? 'border-[#f87171]' : 'border-[#1f2430] focus:border-[#7c3aed]'}`}
-                    >
-                      <option value="">— Selecciona tu docente —</option>
-                      {availableTeachers.map((t) => (
-                        <option key={t.email} value={t.email}>
-                          {t.nombre} {t.apellido}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {errs.teacherEmail && (
-                    <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.teacherEmail}</p>
-                  )}
-                </div>
-              )}
             </div>
+
+            {/* Selector de Sección según tipo de cuenta */}
+            {!isTeacherReq ? (
+              <div>
+                <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">
+                  Sección y docente titular de {form.trayecto}
+                </label>
+                {loadingSections ? (
+                  <div className={`${baseInput} border-[#1f2430] text-[#64748b]`}>
+                    Cargando secciones...
+                  </div>
+                ) : (
+                  <select
+                    value={form.sectionId ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value ? Number(e.target.value) : null;
+                      set('sectionId', val);
+                    }}
+                    className={`${baseInput} border-[#1f2430] focus:border-[#7c3aed]`}
+                  >
+                    {studentSectionOptions.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            ) : (
+              <div>
+                <label className="block text-[11px] text-[#94a3b8] mb-1.5 font-body">
+                  Sección de {form.trayecto}
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {teacherSectionCards.map((card) => {
+                    const selected = form.sectionLetter === card.letter;
+                    return (
+                      <button
+                        key={card.letter}
+                        type="button"
+                        onClick={() => {
+                          setForm((p) => ({
+                            ...p,
+                            sectionLetter: card.letter,
+                            sectionId: card.sectionId,
+                          }));
+                          playSound('click');
+                        }}
+                        className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border smooth-transition ${
+                          selected
+                            ? 'bg-[#7c3aed]/25 border-[#7c3aed] text-white'
+                            : 'bg-[#13161f] border-[#1f2430] text-[#94a3b8] hover:border-[#7c3aed]/40'
+                        }`}
+                      >
+                        <span className="text-xs font-bold font-ui">{card.letter}</span>
+                        <span
+                          className={`text-[9px] font-body mt-0.5 ${
+                            card.statusLabel === 'Libre' ? 'text-[#22c55e]' : 'text-[#64748b]'
+                          }`}
+                        >
+                          {card.statusLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-[#94a3b8] font-body mt-1.5">
+                  Solicitarás dirigir{' '}
+                  <strong className="text-white">
+                    {form.trayecto} · Sección {form.sectionLetter}
+                  </strong>
+                </p>
+              </div>
+            )}
 
             <div>
               <label className="block text-[11px] text-[#94a3b8] mb-1 font-body">Contraseña</label>
@@ -742,17 +814,29 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setErrs((p) => { const n = { ...p }; delete n.password; return n; });
+                    setErrs((p) => {
+                      const n = { ...p };
+                      delete n.password;
+                      return n;
+                    });
                     setRegGeneralErr('');
                   }}
                   className={`${baseInput} ${borderOf('password')} pr-16`}
                   placeholder="Mín 12 caracteres con símbolos y números"
                 />
-                <button type="button" tabIndex={-1} onClick={() => setShowPwd(!showPwd)}
-                  className="absolute right-9 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-white smooth-transition">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => setShowPwd(!showPwd)}
+                  className="absolute right-9 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-white smooth-transition"
+                >
                   {showPwd ? '🙈' : '👁️'}
                 </button>
-                <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('password').cls}`}>{mark('password').icon}</span>
+                <span
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold ${mark('password').cls}`}
+                >
+                  {mark('password').icon}
+                </span>
               </div>
               {errs.password && <p className="text-[10px] text-[#f87171] mt-1 font-body">{errs.password}</p>}
             </div>
@@ -762,12 +846,19 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
               <label className="block text-[11px] text-[#94a3b8] mb-1.5 font-body">Elige tu Mascota Guía</label>
               <div className="grid grid-cols-4 gap-2">
                 {SPECIES.map((s) => (
-                  <button key={s} type="button"
-                    onClick={() => { set('mascotSpecies', s); playSound('click'); }}
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => {
+                      set('mascotSpecies', s);
+                      playSound('click');
+                    }}
                     className={`flex flex-col items-center gap-1 py-2 rounded-xl smooth-transition ${
-                      form.mascotSpecies === s ? 'bg-[#7c3aed]/20 border border-[#7c3aed]/40'
-                                               : 'bg-[#13161f] border border-[#1f2430] hover:border-[#7c3aed]/30'
-                    }`}>
+                      form.mascotSpecies === s
+                        ? 'bg-[#7c3aed]/20 border border-[#7c3aed]/40'
+                        : 'bg-[#13161f] border border-[#1f2430] hover:border-[#7c3aed]/30'
+                    }`}
+                  >
                     <span className="text-lg">{MASCOT_INFO[s].emoji}</span>
                     <span className="text-[9px] text-[#94a3b8] font-body">{MASCOT_INFO[s].name}</span>
                   </button>
@@ -779,12 +870,19 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
               <label className="block text-[11px] text-[#94a3b8] mb-1.5 font-body">Género de la Mascota</label>
               <div className="flex gap-2">
                 {(['masculino', 'femenino'] as MascotGender[]).map((g) => (
-                  <button key={g} type="button"
-                    onClick={() => { set('mascotGender', g); playSound('click'); }}
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => {
+                      set('mascotGender', g);
+                      playSound('click');
+                    }}
                     className={`flex-1 py-2.5 rounded-xl text-xs font-medium font-ui smooth-transition ${
-                      form.mascotGender === g ? 'bg-[#6366f1]/20 border border-[#6366f1]/40 text-white'
-                                              : 'bg-[#13161f] border border-[#1f2430] text-[#94a3b8]'
-                    }`}>
+                      form.mascotGender === g
+                        ? 'bg-[#6366f1]/20 border border-[#6366f1]/40 text-white'
+                        : 'bg-[#13161f] border border-[#1f2430] text-[#94a3b8]'
+                    }`}
+                  >
                     {g === 'masculino' ? '♂ Visor Ámbar' : '♀ Lazo Rosa'}
                   </button>
                 ))}
@@ -793,19 +891,20 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
 
             {/* Vista previa */}
             <div className="bg-[#13161f] rounded-2xl p-4 border border-[#1f2430] flex justify-center">
-              <Mascot species={form.mascotSpecies} gender={form.mascotGender} animation="float" size={100} showName />
+              <Mascot
+                species={form.mascotSpecies}
+                gender={form.mascotGender}
+                animation="float"
+                size={100}
+                showName
+              />
             </div>
 
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full btn-mission py-3 rounded-xl text-white font-semibold font-ui text-sm smooth-transition shadow-lg disabled:opacity-60"
+              className="w-full btn-mission py-3 rounded-xl text-white font-semibold font-ui text-sm smooth-transition shadow-lg"
             >
-              {submitting
-                ? 'Procesando...'
-                : isTeacherReq
-                  ? '📨 Enviar Solicitud de Docente'
-                  : 'Crear Cuenta y Entrar'}
+              {isTeacherReq ? '📨 Enviar Solicitud de Docente' : 'Crear Cuenta y Entrar'}
             </button>
           </form>
         )}
@@ -848,12 +947,14 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
           <div className="mt-5 grid grid-cols-3 gap-3">
             {[
               { l: 'CPU', v: 'Edu-Core x64', c: '#7c3aed' },
-              { l: 'RAM', v: '512 MB VFS',   c: '#6366f1' },
-              { l: 'Red', v: '1000 Mbps',    c: '#22c55e' },
+              { l: 'RAM', v: '512 MB VFS', c: '#6366f1' },
+              { l: 'Red', v: '1000 Mbps', c: '#22c55e' },
             ].map((m) => (
               <div key={m.l} className="bg-[#13161f] rounded-xl p-3 text-center border border-[#1f2430]">
                 <div className="text-[9px] text-[#475569] font-body uppercase tracking-wider">{m.l}</div>
-                <div className="text-[11px] font-terminal mt-1" style={{ color: m.c }}>{m.v}</div>
+                <div className="text-[11px] font-terminal mt-1" style={{ color: m.c }}>
+                  {m.v}
+                </div>
               </div>
             ))}
           </div>
