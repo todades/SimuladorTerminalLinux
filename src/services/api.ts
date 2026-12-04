@@ -137,3 +137,51 @@ export const api = {
     return res.users;
   },
 };
+
+// ═══════════════════════════════════════════════════════
+// ⌨️ TELEMETRÍA DE COMANDOS Y SESIONES (offline-first)
+// Añadido para el Simulador IA: registro de comandos y
+// contadores de sesión de práctica. Falla de forma silenciosa
+// si el backend no está disponible.
+// ═══════════════════════════════════════════════════════
+
+export interface RemoteCommandLog {
+  id: number;
+  email: string;
+  command: string;
+  success: boolean;
+  stepCompleted: string | null;
+  timestamp: number;
+}
+
+/** Registra un comando ejecutado (fire-and-forget silencioso). */
+export async function pushCommandLog(entry: {
+  email: string;
+  command: string;
+  success: boolean;
+  stepCompleted: string | null;
+}): Promise<boolean> {
+  try {
+    await request('/command-logs', { method: 'POST', body: JSON.stringify(entry) });
+    return true;
+  } catch {
+    // Backend apagado o sin red: la terminal sigue funcionando
+    return false;
+  }
+}
+
+/** Incrementa los contadores de la sesión activa (fire-and-forget). */
+export async function syncRemoteSession(
+  email: string,
+  delta: { commands?: number; errors?: number; steps?: number },
+): Promise<boolean> {
+  try {
+    await request('/sessions/current', {
+      method: 'PATCH',
+      body: JSON.stringify({ email, ...delta }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
