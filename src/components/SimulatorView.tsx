@@ -18,10 +18,15 @@ import {
 } from '../engine/terminalEngine';
 import {
   MissionLevel, MissionStep, checkStepCompletion, calculateProgress,
+  ContractDefinition,
 } from '../engine/progressEngine';
+import ContractsPanel from './ContractsPanel';
+import CensoPanel from './CensoPanel';
 import { VFSNode, findNode } from '../engine/vfs';
 import { logCommand, updateCurrentSession } from '../engine/authEngine';
+import { pushCommandLog, syncRemoteSession } from '../services/api';
 import CommandSearch from './CommandSearch';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface SimulatorViewProps {
   studentName: string;
@@ -77,6 +82,7 @@ export default function SimulatorView({
   studentName, studentEmail, mascotSpecies, mascotGender,
   levels, accessLabel, onLevelsChange, onCommandRun, onExit, onReset,
 }: SimulatorViewProps) {
+  const { theme, toggleTheme } = useTheme();
   const [termState, setTermState] = useState<TerminalState>(
     () => machineCache?.state ?? createTerminalState(studentName),
   );
@@ -86,6 +92,7 @@ export default function SimulatorView({
     () => machineCache?.prompt ?? getPrompt('/home/estudiante'),
   );
   const [histIdx, setHistIdx] = useState(-1);
+  const [railTab, setRailTab] = useState<'mision' | 'censo' | 'contratos'>('mision');
   const [vfsTree, setVfsTree] = useState<string[]>([]);
   const [mascot, setMascot] = useState<MascotState>(IDLE_STATE);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -124,9 +131,9 @@ export default function SimulatorView({
 
   useEffect(() => { inputRef.current?.focus(); setRestTip(levels); }, []); // eslint-disable-line
 
-  // ─── Modo Dios: pose de superpoder permanente ───────
+  // ─── Modo SuperAdmin: pose de superpoder permanente ───
   useEffect(() => {
-    if (accessLabel?.includes('Modo Dios')) {
+    if (accessLabel?.includes('Modo SuperAdmin')) {
       if (ttlTimer.current) clearTimeout(ttlTimer.current);
       setMascot(godModeState(mascotSpecies));
     }
@@ -219,6 +226,8 @@ export default function SimulatorView({
       services: result.services,
       killedPids: result.killedPids,
       commandHistory: [...termState.commandHistory, trimmed],
+      commandLog: [...termState.commandLog,
+        { command: trimmed, exitCode: result.exitCode, at: Date.now() }],
     };
     setTermState(next);
     setPrompt(getPrompt(result.newCwd));
@@ -240,6 +249,18 @@ export default function SimulatorView({
       timestamp: Date.now(),
     });
     updateCurrentSession(studentEmail, {
+      commands: 1,
+      errors: commandSucceeded ? 0 : 1,
+      steps: stepCompleted ? 1 : 0,
+    });
+    // Espejo silencioso al backend: nunca bloquea la terminal
+    void pushCommandLog({
+      email: studentEmail,
+      command: trimmed,
+      success: commandSucceeded,
+      stepCompleted: stepCompleted?.id ?? null,
+    });
+    void syncRemoteSession(studentEmail, {
       commands: 1,
       errors: commandSucceeded ? 0 : 1,
       steps: stepCompleted ? 1 : 0,
@@ -280,6 +301,26 @@ export default function SimulatorView({
     buildTree(next.vfs);
   }, [currentInput, termState, prompt, levels, onLevelsChange, onCommandRun,
       buildTree, mascotSpecies, applyMascot, studentEmail]);
+
+  // ─── Cargar un comando desde Censo/Contratos en la terminal ───
+  const insertFromPanel = useCallback((cmd: string) => {
+    setCurrentInput(cmd);
+    setTimeout(() => inputRef.current?.focus(), 60);
+  }, []);
+
+  // ─── Celebración automática al cumplir un contrato ──
+  const handleContractCompleted = useCallback((def: ContractDefinition) => {
+    playSound('success');
+    applyMascot(
+      {
+        pose: 'celebrate', hud: 'success', pointAt: null, fx: 'sparks', ttl: 8000,
+        message: def.isMission
+          ? `🏆 ¡Misión Integradora cumplida! ${def.successMessage}`
+          : `🏆 ¡Contrato #${def.number} cumplido! ${def.successMessage}`,
+      },
+      restState(mascotSpecies),
+    );
+  }, [applyMascot, mascotSpecies]);
 
   // ─── Teclado ────────────────────────────────────────
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -383,10 +424,19 @@ export default function SimulatorView({
                 </span>
                 <button
                   onClick={() => { playSound('click'); setSearchOpen(true); }}
-                  title="Buscar comandos y archivos (Ctrl + K)"
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#13161f] border border-[#1f2430] text-[10px] text-[#94a3b8] hover:text-white hover:border-[#7c3aed]/40 smooth-transition font-ui"
+                  title="Buscar comandos y archivos"
+                  aria-label="Buscar comandos y archivos"
+                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-[#13161f] border border-[#1f2430] text-[11px] text-[#94a3b8] hover:text-white hover:border-[#7c3aed]/40 smooth-transition"
                 >
-                  🔍 <kbd className="hidden md:inline font-terminal text-[9px]">⌘K</kbd>
+                  <span aria-hidden="true">🔍</span>
+                </button>
+                <button
+                  onClick={() => { playSound('click'); toggleTheme(); }}
+                  title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                  aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-[#13161f] border border-[#1f2430] text-[11px] text-[#94a3b8] hover:text-white hover:border-[#7c3aed]/40 smooth-transition"
+                >
+                  <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
                 </button>
                 <button
                   onClick={() => { playSound('click'); onExit(); }}
@@ -400,8 +450,31 @@ export default function SimulatorView({
             {/* ─── 3 columnas ─────────────────────── */}
             <div className="flex-1 flex overflow-hidden">
 
-              {/* IZQUIERDA: Misiones */}
+              {/* IZQUIERDA: Misiones / Censo / Contratos */}
               <div className="w-60 lg:w-72 shrink-0 bg-[#0e111a] border-r border-[#1f2430] flex flex-col">
+                <div className="p-2 border-b border-[#1f2430] grid grid-cols-3 gap-1">
+                  {([
+                    { id: 'mision' as const, label: '🎯 Misión' },
+                    { id: 'censo' as const, label: '📚 Censo' },
+                    { id: 'contratos' as const, label: '📜 Contratos' },
+                  ]).map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => { playSound('click'); setRailTab(t.id); }}
+                      aria-pressed={railTab === t.id}
+                      className={`h-7 rounded-md text-[9px] font-ui font-bold smooth-transition border ${
+                        railTab === t.id
+                          ? 'bg-[#7c3aed] border-[#7c3aed] text-white'
+                          : 'bg-[#13161f] border-[#1f2430] text-[#94a3b8] hover:text-white'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {railTab === 'mision' && (
+                <>
                 <div className="p-3 border-b border-[#1f2430]">
                   <h3 className="text-xs font-bold text-white font-ui">🎯 Panel de Misión</h3>
                   <div className="flex justify-between items-center mt-2 mb-1">
@@ -462,6 +535,25 @@ export default function SimulatorView({
                     🔄 Reiniciar Nivel
                   </button>
                 </div>
+                </>
+                )}
+
+                {railTab === 'censo' && (
+                  <div className="flex-1 min-h-0">
+                    <CensoPanel onInsertCommand={insertFromPanel} />
+                  </div>
+                )}
+                {railTab === 'contratos' && (
+                  <div className="flex-1 min-h-0">
+                    <ContractsPanel
+                      vfs={termState.vfs}
+                      commandLog={termState.commandLog}
+                      studentEmail={studentEmail}
+                      onInsertCommand={insertFromPanel}
+                      onContractCompleted={handleContractCompleted}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* CENTRO: Terminal */}
