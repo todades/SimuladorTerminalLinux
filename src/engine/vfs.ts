@@ -1,6 +1,7 @@
 // ============================================================
 // 📁 VFS ENGINE — Virtual File System en memoria
-// Archivos completos para los 4 Trayectos académicos
+// Archivos completos para los 4 Trayectos, Contratos 1–6 y
+// Misión Integradora («Auditoría de Seguridad, Red y Salud»)
 // ============================================================
 
 export interface VFSNode {
@@ -13,6 +14,8 @@ export interface VFSNode {
   content?: string;
   children?: Map<string, VFSNode>;
   modified: Date;
+  /** ACL POSIX extendidas (ej. 'u:auditor:r--', 'g:soporte:rx') */
+  acl?: Record<string, string>;
   /**
    * true cuando el nodo fue creado o modificado por el estudiante.
    * El Explorador VFS solo muestra estos nodos (empieza vacío).
@@ -23,6 +26,31 @@ export interface VFSNode {
 export interface VFSState {
   root: VFSNode;
   cwd: string;
+}
+
+export interface VfsCheck {
+  type: 'exists' | 'not_exists' | 'perms' | 'contains' | 'owner' | 'acl';
+  path: string;
+  expected?: string;
+}
+
+function ensureDir(parent: VFSNode, name: string, owner = 'root', group = 'root', permissions = 'drwxr-xr-x'): VFSNode {
+  if (!parent.children) parent.children = new Map();
+  let dir = parent.children.get(name);
+  if (!dir) {
+    dir = {
+      type: 'directory',
+      name,
+      permissions,
+      owner,
+      group,
+      size: 4096,
+      children: new Map(),
+      modified: new Date(),
+    };
+    parent.children.set(name, dir);
+  }
+  return dir;
 }
 
 export function buildBaseVFS(): VFSNode {
@@ -142,13 +170,7 @@ export function buildBaseVFS(): VFSNode {
   });
 
   // ─── /home/estudiante/config (Trayecto II) ─────────
-  const configDir: VFSNode = {
-    type: 'directory', name: 'config', permissions: 'drwxr-xr-x',
-    owner: 'estudiante', group: 'estudiante', size: 4096,
-    children: new Map(), modified: now,
-  };
-  estudianteDir.children!.set('config', configDir);
-
+  const configDir = ensureDir(estudianteDir, 'config', 'estudiante', 'estudiante');
   configDir.children!.set('red.conf', {
     type: 'file', name: 'red.conf', permissions: '-rw-r--r--',
     owner: 'estudiante', group: 'estudiante', size: 120,
@@ -160,6 +182,38 @@ export function buildBaseVFS(): VFSNode {
     owner: 'estudiante', group: 'estudiante', size: 85,
     content: '# Configuración de aplicación\nAPP_NAME=UPTA Terminal Lab\nVERSION=2.0\nDEBUG=false\nLOG_LEVEL=INFO',
     modified: now,
+  });
+
+  // ─── /home/estudiante/presupuesto.txt (Contrato 1) ────
+  const presupuestoTxt = [
+    '# PRESUPUESTO INFRAESTRUCTURA UPTA 2026',
+    'PARTIDA_01 | Servidores Rack | 4500 USD | APROBADO',
+    'PARTIDA_02 | Licencias OpenSource | 0 USD | APROBADO',
+    'PARTIDA_03 | Enlace Fibra Óptica | 1200 USD | PENDIENTE',
+    'PARTIDA_04 | Respaldo NAS 20TB | 1850 USD | APROBADO',
+    'TOTAL_ESTIMADO: 7550 USD',
+  ].join('\n');
+  estudianteDir.children!.set('presupuesto.txt', {
+    type: 'file', name: 'presupuesto.txt', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'estudiante', size: presupuestoTxt.length,
+    content: presupuestoTxt, modified: now,
+  });
+
+  // ─── /home/estudiante/configuracion/.secreto_db (Contrato 1) ──
+  const configuracionDir = ensureDir(estudianteDir, 'configuracion', 'estudiante', 'estudiante');
+  const secretoDb = [
+    '# Credenciales internas Base de Datos UPTA',
+    'DB_ENGINE=postgresql',
+    'DB_HOST=10.0.0.15',
+    'DB_PORT=5432',
+    'DB_NAME=upta_prod',
+    'DB_USER=auditor_db',
+    'DB_PASS=Upta_2026_Segura!',
+  ].join('\n');
+  configuracionDir.children!.set('.secreto_db', {
+    type: 'file', name: '.secreto_db', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'estudiante', size: secretoDb.length,
+    content: secretoDb, modified: now,
   });
 
   // ─── /home/estudiante/usuarios.txt (Trayecto II) ───
@@ -177,16 +231,60 @@ export function buildBaseVFS(): VFSNode {
     content: '', modified: now,
   });
 
-  // ─── /var/log ─────────────────────────────────────
-  const varLogDir = root.children!.get('var')!.children!.get('log')! || (() => {
-    const log: VFSNode = {
-      type: 'directory', name: 'log', permissions: 'drwxr-xr-x',
-      owner: 'root', group: 'root', size: 4096,
-      children: new Map(), modified: now,
-    };
-    root.children!.get('var')!.children!.set('log', log);
-    return log;
-  })();
+  // ─── /var/www/app (Contrato 2) ─────────────────────
+  const varDir = root.children!.get('var')!;
+  const wwwDir = ensureDir(varDir, 'www', 'www-data', 'www-data');
+  const appDir = ensureDir(wwwDir, 'app', 'estudiante', 'www-data');
+  const deploySh = [
+    '#!/bin/bash',
+    '# Script de despliegue automático UPTA Web',
+    'echo "Iniciando despliegue en /var/www/app..."',
+    'echo "Verificando variables de entorno..."',
+    'echo "Despliegue completado con éxito."',
+  ].join('\n');
+  appDir.children!.set('deploy.sh', {
+    type: 'file', name: 'deploy.sh', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'www-data', size: deploySh.length,
+    content: deploySh, modified: now,
+  });
+  const envFile = [
+    'APP_ENV=production',
+    'APP_KEY=base64:uP7aS3cR3tK3y2026==',
+    'DB_CONNECTION=pgsql',
+    'DB_HOST=10.0.0.15',
+    'API_TOKEN=upta_live_98f7a1c2',
+  ].join('\n');
+  appDir.children!.set('.env', {
+    type: 'file', name: '.env', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'www-data', size: envFile.length,
+    content: envFile, modified: now,
+  });
+
+  // ─── /srv/compartido/nomina_2026.csv (Contrato 4) ─
+  const srvDir = root.children!.get('srv')!;
+  const compartidoDir = ensureDir(srvDir, 'compartido', 'estudiante', 'estudiante', 'drwxrwxr-x');
+  const nominaCsv = [
+    'id,nombre,departamento,cargo,salario,estado',
+    '101,Ana Rodriguez,Redes,Ingeniera Senior,1850,activo',
+    '102,Carlos Mendez,Sistemas,Administrador Linux,2100,activo',
+    '103,Sofia Perez,Seguridad,Analista SOC,1950,activo',
+    '104,Mateo Silva,Soporte,Tecnico N1,950,activo',
+    '105,Valentina Diaz,Redes,Especialista Fibra,1700,activo',
+    '106,Diego Torres,BaseDatos,DBA PostgreSQL,2300,activo',
+    '107,Lucia Gomez,Sistemas,DevOps Junior,1450,activo',
+    '108,Andres Castro,Seguridad,Auditor Forense,2200,activo',
+    '109,Camila Rojas,Soporte,Tecnico N2,1150,inactivo',
+    '110,Pablo Navarro,BaseDatos,Analista Datos,1600,activo',
+  ].join('\n');
+  compartidoDir.children!.set('nomina_2026.csv', {
+    type: 'file', name: 'nomina_2026.csv', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'estudiante', size: nominaCsv.length,
+    content: nominaCsv, modified: now,
+  });
+
+  // ─── /var/log (Trayectos + Contratos 3, 6 & Misión Integradora) ──
+  const varLogDir = ensureDir(varDir, 'log');
+  ensureDir(varDir, 'backups');
 
   // sys_events.log (Trayecto II)
   varLogDir.children!.set('sys_events.log', {
@@ -204,17 +302,49 @@ export function buildBaseVFS(): VFSNode {
     modified: now,
   });
 
+  // mail.log (Contrato 3 — contiene líneas CRITICAL)
+  const mailLog = generateMailLog();
+  varLogDir.children!.set('mail.log', {
+    type: 'file', name: 'mail.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: mailLog.length,
+    content: mailLog,
+    modified: now,
+  });
+
+  // /var/log/mysql/error.log (Contrato 6)
+  const mysqlLogDir = ensureDir(varLogDir, 'mysql', 'mysql', 'adm');
+  const mysqlErrLog = generateMysqlErrorLog();
+  mysqlLogDir.children!.set('error.log', {
+    type: 'file', name: 'error.log', permissions: '-rw-r-----',
+    owner: 'mysql', group: 'adm', size: mysqlErrLog.length,
+    content: mysqlErrLog,
+    modified: now,
+  });
+
+  // /var/log/syslog (Misión Integradora)
+  const syslogTxt = [
+    'Dec  4 07:45:01 upta-terminal systemd[1]: Started Daily apt download activities.',
+    'Dec  4 08:00:12 upta-terminal kernel: [    0.000000] Linux version 5.15.0-lab (gcc 11.4.0)',
+    'Dec  4 08:12:44 upta-terminal sshd[512]: Server listening on 0.0.0.0 port 22.',
+    'Dec  4 09:10:03 upta-terminal postfix/qmgr[910]: warning: queue file size limit exceeded',
+    'Dec  4 09:22:18 upta-terminal kernel: [ 4912.110] Out of memory: Killed process 4099 (java) total-vm:1843200kB',
+    'Dec  4 10:05:31 upta-terminal systemd[1]: mysql.service: Main process exited, code=exited, status=1/FAILURE',
+  ].join('\n');
+  varLogDir.children!.set('syslog', {
+    type: 'file', name: 'syslog', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: syslogTxt.length,
+    content: syslogTxt, modified: now,
+  });
+
   // ─── /tmp ─────────────────────────────────────────
   const tmpDir = root.children!.get('tmp')!;
 
-  // /tmp/respaldos (Trayecto II)
   tmpDir.children!.set('respaldos', {
     type: 'directory', name: 'respaldos', permissions: 'drwxrwxrwt',
     owner: 'root', group: 'root', size: 4096,
     children: new Map(), modified: now,
   });
 
-  // /tmp/malware_temp (Trayecto IV)
   const malwareDir: VFSNode = {
     type: 'directory', name: 'malware_temp', permissions: 'drwxr-xr-x',
     owner: 'root', group: 'root', size: 4096,
@@ -234,18 +364,56 @@ export function buildBaseVFS(): VFSNode {
   });
   tmpDir.children!.set('malware_temp', malwareDir);
 
-  // ─── /etc (configs) ───────────────────────────────
+  // ─── /etc (configs, usuarios, sudoers, hosts) ─────
   const etcDir = root.children!.get('etc')!;
   etcDir.children!.set('hostname', {
     type: 'file', name: 'hostname', permissions: '-rw-r--r--',
-    owner: 'root', group: 'root', size: 16,
+    owner: 'root', group: 'root', size: 17,
     content: 'upta-terminal-lab',
+    modified: now,
+  });
+  etcDir.children!.set('hosts', {
+    type: 'file', name: 'hosts', permissions: '-rw-r--r--',
+    owner: 'root', group: 'root', size: 140,
+    content: '127.0.0.1\tlocalhost\n192.168.1.50\tupta-terminal-lab\n10.0.0.15\tdb-upta.local\n192.168.1.10\tmail.upta.edu.ve',
     modified: now,
   });
   etcDir.children!.set('passwd', {
     type: 'file', name: 'passwd', permissions: '-rw-r--r--',
     owner: 'root', group: 'root', size: 512,
-    content: 'root:x:0:0:root:/root:/bin/bash\nestudiante:x:1000:1000:Estudiante UPTA:/home/estudiante:/bin/bash\ndocente_upta:x:1001:1001:Docente UPTA:/home/docente_upta:/bin/bash',
+    content: [
+      'root:x:0:0:root:/root:/bin/bash',
+      'estudiante:x:1000:1000:Estudiante UPTA:/home/estudiante:/bin/bash',
+      'docente_upta:x:1001:1001:Docente UPTA:/home/docente_upta:/bin/bash',
+      'mysql:x:27:27:MySQL Server:/var/lib/mysql:/usr/sbin/nologin',
+      'www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin',
+    ].join('\n'),
+    modified: now,
+  });
+  etcDir.children!.set('group', {
+    type: 'file', name: 'group', permissions: '-rw-r--r--',
+    owner: 'root', group: 'root', size: 180,
+    content: [
+      'root:x:0:',
+      'sudo:x:27:estudiante',
+      'www-data:x:33:estudiante',
+      'adm:x:4:estudiante',
+      'estudiante:x:1000:',
+      'auditoria:x:1005:estudiante',
+    ].join('\n'),
+    modified: now,
+  });
+  etcDir.children!.set('sudoers', {
+    type: 'file', name: 'sudoers', permissions: '-r--r-----',
+    owner: 'root', group: 'root', size: 240,
+    content: [
+      '# /etc/sudoers — Política de privilegios UPTA',
+      'Defaults\tenv_reset',
+      'Defaults\tmail_badpass',
+      'root\tALL=(ALL:ALL) ALL',
+      '%sudo\tALL=(ALL:ALL) ALL',
+      'estudiante\tALL=(ALL) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/journalctl',
+    ].join('\n'),
     modified: now,
   });
   etcDir.children!.set('nginx', {
@@ -256,9 +424,20 @@ export function buildBaseVFS(): VFSNode {
   etcDir.children!.get('nginx')!.children!.set('nginx.conf', {
     type: 'file', name: 'nginx.conf', permissions: '-rw-r--r--',
     owner: 'root', group: 'root', size: 256,
-    content: 'worker_processes 1;\nevents { worker_connections 1024; }\nhttp { server { listen 80; } }',
+    content: 'worker_processes 1;\nevents { worker_connections 1024; }\nhttp { server { listen 80; server_name upta.edu.ve; } }',
     modified: now,
   });
+
+  // /usr/bin básicos para whereis / which
+  const usrDir = root.children!.get('usr')!;
+  const usrBinDir = ensureDir(usrDir, 'bin');
+  for (const binName of ['bash', 'grep', 'awk', 'sed', 'curl', 'dig', 'ss', 'systemctl', 'journalctl']) {
+    usrBinDir.children!.set(binName, {
+      type: 'file', name: binName, permissions: '-rwxr-xr-x',
+      owner: 'root', group: 'root', size: 49152,
+      content: `[ELF executable: /usr/bin/${binName}]`, modified: now,
+    });
+  }
 
   return root;
 }
@@ -331,9 +510,9 @@ function generateSysEventsLog(): string {
   for (let i = 0; i < 30; i++) {
     const level = levels[i];
     const pool = msgs[level];
-    const msg = pool[Math.floor(Math.random() * pool.length)];
+    const msg = pool[i % pool.length];
     const h = String(8 + Math.floor(i / 3)).padStart(2, '0');
-    const m = String(Math.floor(Math.random() * 60)).padStart(2, '0');
+    const m = String((i * 7) % 60).padStart(2, '0');
     lines.push(`[${level}] 2026-01-${String(10 + Math.floor(i / 6)).padStart(2, '0')} ${h}:${m}:00 ${msg}`);
   }
   return lines.join('\n');
@@ -365,6 +544,36 @@ function generateAuthLog(): string {
   return lines.join('\n');
 }
 
+function generateMailLog(): string {
+  return [
+    'Dec  4 08:01:10 upta-mail postfix/qmgr[912]: INFO: queue manager started',
+    'Dec  4 08:14:22 upta-mail postfix/smtp[941]: INFO: to=<docente@upta.edu.ve>, status=sent (250 2.0.0 Ok)',
+    'Dec  4 08:30:05 upta-mail postfix/smtpd[955]: WARNING: hostname mail-relay-unknown.net does not resolve to address 185.44.12.9',
+    'Dec  4 08:45:19 upta-mail postfix/smtp[961]: CRITICAL: TLS handshake failed with mx.upta.edu.ve (certificate expired)',
+    'Dec  4 09:02:11 upta-mail postfix/qmgr[912]: INFO: 4B2F1A0034: from=<sistema@upta.edu.ve>, size=1840',
+    'Dec  4 09:17:44 upta-mail dovecot[980]: CRITICAL: auth-worker timeout connecting to LDAP backend 10.0.0.15:389',
+    'Dec  4 09:28:50 upta-mail postfix/smtp[990]: WARNING: connect to alt1.mail.upta.edu.ve[192.168.1.12]:25: Connection timed out',
+    'Dec  4 09:41:02 upta-mail postfix/smtpd[1002]: CRITICAL: SASL authentication brute-force detected from 203.0.113.77',
+    'Dec  4 10:05:15 upta-mail postfix/cleanup[1015]: INFO: message-id=<20261204100515@upta.edu.ve>',
+    'Dec  4 10:19:38 upta-mail postfix/local[1024]: CRITICAL: cannot open mailbox /var/mail/root: Permission denied',
+    'Dec  4 10:33:00 upta-mail postfix/smtp[1039]: INFO: to=<estudiante@upta.edu.ve>, status=sent (250 2.0.0 Ok)',
+    'Dec  4 10:48:12 upta-mail dovecot[980]: CRITICAL: disk quota exceeded for mailbox backup@upta.edu.ve',
+  ].join('\n');
+}
+
+function generateMysqlErrorLog(): string {
+  return [
+    '2026-12-04T08:00:02.114201Z 0 [Note] mysqld (mysqld 8.0.36-0ubuntu0.22.04.1) starting as process 1420 ...',
+    '2026-12-04T08:00:02.845120Z 0 [Note] InnoDB: Buffer pool(s) load completed at 261204  8:00:02',
+    '2026-12-04T08:00:03.001912Z 0 [Note] Server socket created on IP: 127.0.0.1, port: 3306.',
+    '2026-12-04T09:15:11.450112Z 4 [Warning] Access denied for user \'backup\'@\'192.168.1.99\' (using password: YES)',
+    '2026-12-04T09:40:28.991204Z 0 [ERROR] [MY-012681] [InnoDB] Cannot allocate memory for the buffer pool (requested 2048MB)',
+    '2026-12-04T09:40:29.012441Z 0 [ERROR] [MY-010119] [Server] Aborting mysqld due to InnoDB initialization failure',
+    '2026-12-04T10:05:30.551200Z 0 [ERROR] [MY-010020] [Server] Data Dictionary initialization failed; check /var/lib/mysql/ibdata1',
+    '2026-12-04T10:05:31.004123Z 0 [Note] mysqld: Shutdown complete (port 3306 offline).',
+  ].join('\n');
+}
+
 // ─── PATH RESOLUTION ──────────────────────────────────
 
 export function resolvePath(
@@ -388,7 +597,6 @@ export function resolvePath(
     segments = [...cwdClean.split('/').filter(Boolean), ...rawPath.split('/').filter(Boolean)];
   }
 
-  // Process . and ..
   const resolved: string[] = [];
   for (const seg of segments) {
     if (seg === '.' || seg === '') continue;
@@ -449,4 +657,62 @@ export function listDirectory(node: VFSNode): string[] {
     return a.localeCompare(b);
   });
   return entries;
+}
+
+// ─── VALIDACIÓN DE ESTADO DEL VFS ─────────────────────
+
+export function permissionsToOctal(perms: string): string {
+  const slice = perms.length >= 10 ? perms.slice(1, 10) : perms.slice(0, 9);
+  const triplets = [slice.slice(0, 3), slice.slice(3, 6), slice.slice(6, 9)];
+  return triplets
+    .map((t) => {
+      let val = 0;
+      if (t[0] === 'r') val += 4;
+      if (t[1] === 'w') val += 2;
+      if (t[2] === 'x') val += 1;
+      return String(val);
+    })
+    .join('');
+}
+
+export function validateVfsChecks(root: VFSNode, checks: VfsCheck[]): boolean {
+  for (const chk of checks) {
+    const node = findNode(root, chk.path);
+    switch (chk.type) {
+      case 'exists':
+        if (!node) return false;
+        break;
+      case 'not_exists':
+        if (node) return false;
+        break;
+      case 'perms':
+        if (!node) return false;
+        if (chk.expected === '+x') {
+          if (!node.permissions.includes('x')) return false;
+        } else if (chk.expected && permissionsToOctal(node.permissions) !== chk.expected && node.permissions !== chk.expected) {
+          return false;
+        }
+        break;
+      case 'contains':
+        if (!node || node.type !== 'file') return false;
+        if (chk.expected && !(node.content || '').includes(chk.expected)) return false;
+        break;
+      case 'owner':
+        if (!node) return false;
+        if (chk.expected) {
+          const [u, g] = chk.expected.split(':');
+          if (u && node.owner !== u) return false;
+          if (g && node.group !== g) return false;
+        }
+        break;
+      case 'acl':
+        if (!node || !node.acl) return false;
+        if (chk.expected) {
+          const entries = Object.entries(node.acl).map(([k, v]) => `${k}:${v}`);
+          if (!entries.some((e) => e.includes(chk.expected!))) return false;
+        }
+        break;
+    }
+  }
+  return true;
 }
