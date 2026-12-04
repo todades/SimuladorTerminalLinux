@@ -188,11 +188,11 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
     });
   }, [trayectoSections]);
 
-  // ─── Validadores ────────────────────────────────────
+ // ─── Validadores ────────────────────────────────────
   const vEmail = (v: string) => /^[a-zA-Z0-9._%+\-]+@gmail\.com$/.test(v.trim());
   const vCedula = (v: string) => /^\d{8}$/.test(v);
   const vTel = (v: string) => isValidPhone(v);
-  const vName = (v: string) => /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]{1,60}$/.test(v);
+  const vName = (v: string) => /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]{1,16}$/.test(v);
   const vPass = (v: string) =>
     v.length >= 12 &&
     /[a-z]/.test(v) &&
@@ -202,8 +202,8 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
 
   const validate = useCallback(() => {
     const e: Record<string, string> = {};
-    if (!vName(form.nombre)) e.nombre = 'Solo letras y espacios (máx 60).';
-    if (!vName(form.apellido)) e.apellido = 'Solo letras y espacios (máx 60).';
+    if (!vName(form.nombre)) e.nombre = 'Solo letras y espacios (máx 16 caracteres).';
+    if (!vName(form.apellido)) e.apellido = 'Solo letras y espacios (máx 16 caracteres).';
     if (!vEmail(form.email)) e.email = 'El correo debe ser una cuenta Gmail válida (ejemplo@gmail.com).';
     if (!vCedula(form.cedula)) e.cedula = 'La cédula debe tener exactamente 8 dígitos.';
     if (!vTel(form.telefono)) e.telefono = PHONE_HINT;
@@ -553,14 +553,15 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+           <div className="grid grid-cols-2 gap-3">
               {(['nombre', 'apellido'] as const).map((k) => (
                 <div key={k}>
                   <label className="block text-[11px] text-[#94a3b8] mb-1 font-body capitalize">{k}</label>
                   <div className="relative">
                     <input
                       value={form[k]}
-                      onChange={(e) => set(k, e.target.value)}
+                      maxLength={16}
+                      onChange={(e) => set(k, e.target.value.slice(0, 16))}
                       className={`${baseInput} ${borderOf(k)} pr-8`}
                       placeholder={`Tu ${k}`}
                     />
