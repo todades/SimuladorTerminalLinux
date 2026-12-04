@@ -1,10 +1,10 @@
 // ============================================================
-// 📊 PROGRESS ENGINE — 4 Trayectos × 3 Niveles
+// 📊 PROGRESS ENGINE — 4 Trayectos × 3 Niveles + Contratos
 // Motor de misiones gamificado con feedback de mascota
 // ============================================================
 
-import { api } from '../services/api';
-import { getCurrentSession } from './authEngine';
+import { VFSNode, findNode, validateVfsChecks, VfsCheck } from './vfs';
+import { CommandLogEntry } from './terminalEngine';
 
 export type TrayectoId = 1 | 2 | 3 | 4;
 
@@ -46,8 +46,9 @@ export interface UserProgress {
   currentTrayecto: TrayectoId;
   currentLevel: number;
   trayectos: Trayecto[];
-  levels?: MissionLevel[];
 }
+
+const API_BASE = '/api/progress';
 
 // ─── TRAYECTO I: Fundamentos, Navegación, Gestión de Archivos y Permisos ──
 
@@ -565,6 +566,18 @@ export function createDefaultTrayectos(): Trayecto[] {
   ];
 }
 
+// ─── Backward compatibility ─────────────────────────────
+
+export interface MissionLevel {
+  id: number;
+  trayectoId: TrayectoId;
+  name: string;
+  description: string;
+  steps: MissionStep[];
+  unlocked: boolean;
+  completed: boolean;
+}
+
 export function createDefaultLevels(): MissionLevel[] {
   return createDefaultTrayectos().flatMap((t) => t.levels);
 }
@@ -584,29 +597,12 @@ export function calculateProgress(levels: MissionLevel[]): number {
   return total === 0 ? 0 : Math.round((completed / total) * 100);
 }
 
-export function getCompletedStepIds(levels: MissionLevel[]): string[] {
-  const ids: string[] = [];
-  for (const level of levels) {
-    for (const step of level.steps) {
-      if (step.completed) ids.push(step.id);
-    }
-  }
-  return ids;
-}
-
-export function getActiveLevelId(levels: MissionLevel[]): number {
-  const active = levels.find((l) => l.unlocked && !l.completed);
-  if (active) return active.id;
-  const lastCompleted = [...levels].reverse().find((l) => l.completed);
-  return lastCompleted ? lastCompleted.id : 1;
-}
-
 export function checkStepCompletion(
   levels: MissionLevel[],
   userInput: string,
 ): { stepCompleted: MissionStep | null; levels: MissionLevel[] } {
   const cleanInput = userInput.trim();
-  let completedStep: MissionStep | null = null;
+  let completedStep: MissionStep | null = null as MissionStep | null;
 
   for (const level of levels) {
     if (!level.unlocked) continue;
@@ -654,53 +650,532 @@ export function checkStepCompletion(
   return { stepCompleted: completedStep, levels };
 }
 
-// ─── API Sync (Neon vía Render + localStorage de respaldo) ───
+// ─── API Sync (fetch) ─────────────────────────────────
 
-export async function syncProgressToApi(
-  levels: MissionLevel[],
-  userId?: number | null,
-): Promise<boolean> {
-  const sessionUser = getCurrentSession() as (ReturnType<typeof getCurrentSession> & { id?: number }) | null;
-  const targetUserId = userId ?? sessionUser?.id ?? null;
+export interface UserProgress {
+  completedSteps: string[];
+  progressPercent: number;
+  currentLevel: number;
+  levels: MissionLevel[];
+}
 
-  const completedSteps = getCompletedStepIds(levels);
-  const progressPercent = calculateProgress(levels);
-  const currentLevel = getActiveLevelId(levels);
+export async function fetchProgress(): Promise<UserProgress | null> {
+  try {
+    const res = await fetch(`${API_BASE}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
 
-  if (sessionUser?.email) {
+export async function syncStep(stepId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ step_id: stepId }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function resetProgress(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 📜 CONTRATOS PROFESIONALES Y MISIÓN INTEGRADORA
+// Catálogo de encargos (Contratos 1–6 + Misión) con validación
+// automática sobre el VFS y el historial de comandos.
+// ═══════════════════════════════════════════════════════════
+
+export type ContractDifficulty = 'Básico' | 'Intermedio' | 'Avanzado';
+
+export interface ContractStep {
+  id: string;
+  label: string;
+  command: string;
+  altCommands?: string[];
+  description: string;
+}
+
+export interface CustomContractCheck {
+  id: string;
+  label: string;
+  test: (vfs: VFSNode) => boolean;
+}
+
+export interface ContractDefinition {
+  id: string;
+  number: number;
+  isMission?: boolean;
+  title: string;
+  client: string;
+  role: string;
+  difficulty: ContractDifficulty;
+  commands: string[];
+  briefing: string;
+  mascotHint: string;
+  successMessage: string;
+  steps: ContractStep[];
+  vfsChecks: VfsCheck[];
+  customChecks?: CustomContractCheck[];
+  /** Cada entrada es un grupo de variantes aceptadas; todas deben tener exitCode === 0 */
+  historyChecks: string[][];
+}
+
+const SECRET_DB_SNIPPET = 'DB_PASS=Upta_2026_Segura!';
+
+export const CONTRACT_1: ContractDefinition = {
+  id: 'contrato-1', number: 1,
+  title: 'Organización de Archivos para un Cliente',
+  client: 'Estudio Contable Local',
+  role: 'Soporte Técnico Jr.',
+  difficulty: 'Básico',
+  commands: ['mkdir', 'mv', 'cp', 'ls'],
+  briefing: 'El cliente tiene sus documentos desordenados en su carpeta personal. Crea una carpeta llamada clientes_2026, mueve allí el archivo presupuesto.txt y genera una copia de respaldo llamada presupuesto_respaldo.txt.',
+  mascotHint: 'Crea primero la carpeta con mkdir, mueve el archivo original con mv y duplícalo dentro de la nueva carpeta con cp.',
+  successMessage: '¡Organización impecable! Carpeta clientes_2026 creada con el original y el respaldo.',
+  steps: [
+    { id: 'c1_s1', label: 'Crear carpeta', command: 'mkdir clientes_2026',
+      altCommands: ['mkdir -p clientes_2026', 'mkdir /home/estudiante/clientes_2026', 'mkdir -p /home/estudiante/clientes_2026'],
+      description: 'Crear la carpeta clientes_2026 en el home.' },
+    { id: 'c1_s2', label: 'Mover presupuesto.txt', command: 'mv presupuesto.txt clientes_2026/',
+      altCommands: ['mv presupuesto.txt clientes_2026', 'mv /home/estudiante/presupuesto.txt /home/estudiante/clientes_2026/', 'mv /home/estudiante/presupuesto.txt clientes_2026/'],
+      description: 'Mover presupuesto.txt dentro de clientes_2026/.' },
+    { id: 'c1_s3', label: 'Crear respaldo', command: 'cp clientes_2026/presupuesto.txt clientes_2026/presupuesto_respaldo.txt',
+      altCommands: ['cp clientes_2026/presupuesto.txt /home/estudiante/clientes_2026/presupuesto_respaldo.txt'],
+      description: 'Generar la copia presupuesto_respaldo.txt.' },
+    { id: 'c1_s4', label: 'Verificar contenido', command: 'ls -la clientes_2026',
+      altCommands: ['ls -la clientes_2026/', 'ls -l clientes_2026', 'ls clientes_2026'],
+      description: 'Listar el contenido de la carpeta para confirmar.' },
+  ],
+  vfsChecks: [
+    { type: 'exists', path: '/home/estudiante/clientes_2026/presupuesto.txt' },
+    { type: 'exists', path: '/home/estudiante/clientes_2026/presupuesto_respaldo.txt' },
+    { type: 'not_exists', path: '/home/estudiante/presupuesto.txt' },
+  ],
+  historyChecks: [],
+};
+
+export const CONTRACT_2: ContractDefinition = {
+  id: 'contrato-2', number: 2,
+  title: 'Recuperar la Contraseña de Acceso',
+  client: 'Agencia Digital',
+  role: 'Soporte Técnico Jr.',
+  difficulty: 'Básico',
+  commands: ['cd', 'ls', 'cat', 'cp'],
+  briefing: 'El administrador anterior dejó la clave de acceso del servidor en un archivo oculto dentro de «configuracion», pero no recuerda el nombre exacto. Encuéntralo, lee su contenido y guarda una copia visible en tu carpeta personal llamada clave_recuperada.txt.',
+  mascotHint: 'En Linux los archivos ocultos empiezan por un punto (.). Entra a la carpeta y usa ls -la para revelarlos.',
+  successMessage: '¡Clave recuperada! clave_recuperada.txt contiene el .secreto_db original.',
+  steps: [
+    { id: 'c2_s1', label: 'Entrar a configuracion', command: 'cd configuracion',
+      altCommands: ['cd /home/estudiante/configuracion', 'cd configuracion/', 'cd ~/configuracion'],
+      description: 'Navegar dentro de la carpeta configuracion.' },
+    { id: 'c2_s2', label: 'Listar ocultos', command: 'ls -la',
+      altCommands: ['ls -la .', 'ls -l', 'ls -a', 'ls -la /home/estudiante/configuracion'],
+      description: 'Revelar los archivos ocultos con -la.' },
+    { id: 'c2_s3', label: 'Leer el secreto', command: 'cat .secreto_db',
+      altCommands: ['cat /home/estudiante/configuracion/.secreto_db'],
+      description: 'Leer el contenido del archivo oculto.' },
+    { id: 'c2_s4', label: 'Copiar a clave_recuperada.txt', command: 'cp .secreto_db /home/estudiante/clave_recuperada.txt',
+      altCommands: ['cp /home/estudiante/configuracion/.secreto_db /home/estudiante/clave_recuperada.txt', 'cp ./.secreto_db ~/clave_recuperada.txt', 'cp configuracion/.secreto_db /home/estudiante/clave_recuperada.txt'],
+      description: 'Guardar una copia visible en el home.' },
+  ],
+  vfsChecks: [
+    { type: 'exists', path: '/home/estudiante/clave_recuperada.txt' },
+    { type: 'contains', path: '/home/estudiante/clave_recuperada.txt', expected: SECRET_DB_SNIPPET },
+  ],
+  historyChecks: [],
+};
+
+export const CONTRACT_3: ContractDefinition = {
+  id: 'contrato-3', number: 3,
+  title: 'Despliegue de una App Web en Producción',
+  client: 'Startup Tech',
+  role: 'Administrador de Sistemas Jr.',
+  difficulty: 'Intermedio',
+  commands: ['cd', 'chmod', './deploy.sh', 'grep'],
+  briefing: 'Te contrataron para poner en marcha el script de despliegue deploy.sh ubicado en /var/www/app. Actualmente falla por falta de permisos de ejecución. Además, debe verificarse con grep que el archivo .env contiene la línea APP_ENV=production.',
+  mascotHint: 'Usa chmod +x para darle permiso de ejecución al script, córrelo con ./deploy.sh y filtra .env con grep "APP_ENV=production".',
+  successMessage: '¡Despliegue verificado! deploy.sh tiene permiso de ejecución y se ejecutó con código 0.',
+  steps: [
+    { id: 'c3_s1', label: 'Ir a /var/www/app', command: 'cd /var/www/app',
+      altCommands: ['cd /var/www/app/'],
+      description: 'Ubicarse en el directorio de la aplicación.' },
+    { id: 'c3_s2', label: 'Dar permisos de ejecución', command: 'chmod +x deploy.sh',
+      altCommands: ['chmod u+x deploy.sh', 'chmod 755 deploy.sh', 'chmod 750 deploy.sh', 'chmod a+x deploy.sh', 'chmod 744 deploy.sh'],
+      description: 'Activar el bit de ejecución del script.' },
+    { id: 'c3_s3', label: 'Ejecutar deploy.sh', command: './deploy.sh',
+      altCommands: ['bash deploy.sh', 'sh deploy.sh', './deploy.sh '],
+      description: 'Correr el script y verificar la salida.' },
+    { id: 'c3_s4', label: 'Verificar .env', command: 'grep "APP_ENV=production" .env',
+      altCommands: ["grep 'APP_ENV=production' .env", 'grep APP_ENV=production .env', 'grep APP_ENV .env', 'grep -n APP_ENV=production .env', 'grep "APP_ENV" .env'],
+      description: 'Confirmar la línea APP_ENV=production.' },
+  ],
+  vfsChecks: [
+    { type: 'perms', path: '/var/www/app/deploy.sh', expected: '+x' },
+  ],
+  historyChecks: [
+    ['./deploy.sh', 'bash deploy.sh', 'sh deploy.sh'],
+  ],
+};
+
+export const CONTRACT_4: ContractDefinition = {
+  id: 'contrato-4', number: 4,
+  title: 'Auditoría de Fallos en Servidor de Correo',
+  client: 'Soporte Corporativo',
+  role: 'Administrador de Sistemas Jr.',
+  difficulty: 'Intermedio',
+  commands: ['grep', '>', 'wc'],
+  briefing: 'El servidor de correo presenta caídas intermitentes. Te pagaron por revisar /var/log/mail.log, extraer únicamente las líneas que contengan la palabra CRITICAL y guardarlas en un reporte llamado /home/estudiante/reporte_critico.txt.',
+  mascotHint: 'Combina grep con el operador de redirección > para guardar todas las coincidencias directamente en el archivo de reporte.',
+  successMessage: '¡Auditoría completa! reporte_critico.txt contiene exactamente las líneas CRITICAL.',
+  steps: [
+    { id: 'c4_s1', label: 'Extraer CRITICAL a reporte',
+      command: 'grep "CRITICAL" /var/log/mail.log > /home/estudiante/reporte_critico.txt',
+      altCommands: ["grep CRITICAL /var/log/mail.log > /home/estudiante/reporte_critico.txt", "grep 'CRITICAL' /var/log/mail.log > reporte_critico.txt", 'grep -i critical /var/log/mail.log > /home/estudiante/reporte_critico.txt'],
+      description: 'Filtrar y redirigir las líneas CRITICAL.' },
+    { id: 'c4_s2', label: 'Contar líneas del reporte', command: 'wc -l /home/estudiante/reporte_critico.txt',
+      altCommands: ['wc -l reporte_critico.txt', 'wc -l /home/estudiante/reporte_critico.txt'],
+      description: 'Verificar cuántas incidencias críticas hay.' },
+  ],
+  vfsChecks: [
+    { type: 'exists', path: '/home/estudiante/reporte_critico.txt' },
+  ],
+  customChecks: [
+    {
+      id: 'c4_content',
+      label: 'El reporte contiene exactamente las líneas CRITICAL de mail.log',
+      test: (vfs: VFSNode): boolean => {
+        const mail = findNode(vfs, '/var/log/mail.log');
+        const report = findNode(vfs, '/home/estudiante/reporte_critico.txt');
+        if (!mail || mail.type !== 'file' || !report || report.type !== 'file') return false;
+        const expected = (mail.content || '').split('\n').filter((l) => l.includes('CRITICAL'));
+        const actual = (report.content || '').split('\n').filter((l) => l.trim().length > 0);
+        if (expected.length === 0 || actual.length !== expected.length) return false;
+        return expected.every((line) => actual.includes(line));
+      },
+    },
+  ],
+  historyChecks: [],
+};
+
+export const CONTRACT_5: ContractDefinition = {
+  id: 'contrato-5', number: 5,
+  title: 'Fuga de Datos y Cierre de Accesos',
+  client: 'Departamento de Finanzas',
+  role: 'Especialista SysAdmin y Seguridad',
+  difficulty: 'Avanzado',
+  commands: ['chmod', 'tar'],
+  briefing: '¡Emergencia de seguridad! Alguien dejó el archivo confidencial nomina_2026.csv con permisos abiertos (777) en /srv/compartido. Restringe sus permisos para que solo el propietario pueda leerlo y escribirlo (600) y empaquétalo en nomina_segura.tar.gz.',
+  mascotHint: 'El permiso octal 600 equivale a rw-------. Luego usa tar -czvf para crear el paquete comprimido.',
+  successMessage: '¡Cierre total! nomina_2026.csv blindada en modo 600 y empaquetada en nomina_segura.tar.gz.',
+  steps: [
+    { id: 'c5_s1', label: 'Ir a /srv/compartido', command: 'cd /srv/compartido',
+      altCommands: ['cd /srv/compartido/'],
+      description: 'Ubicarse en el recurso compartido.' },
+    { id: 'c5_s2', label: 'Restringir a 600', command: 'chmod 600 nomina_2026.csv',
+      altCommands: ['chmod u=rw,go= nomina_2026.csv'],
+      description: 'Dejar solo lectura/escritura al propietario.' },
+    { id: 'c5_s3', label: 'Empaquetar seguro', command: 'tar -czvf nomina_segura.tar.gz nomina_2026.csv',
+      altCommands: ['tar -czf nomina_segura.tar.gz nomina_2026.csv', 'tar czvf nomina_segura.tar.gz nomina_2026.csv'],
+      description: 'Crear el paquete nomina_segura.tar.gz.' },
+  ],
+  vfsChecks: [
+    { type: 'perms', path: '/srv/compartido/nomina_2026.csv', expected: '600' },
+    { type: 'exists', path: '/srv/compartido/nomina_segura.tar.gz' },
+  ],
+  historyChecks: [],
+};
+
+export const CONTRACT_6: ContractDefinition = {
+  id: 'contrato-6', number: 6,
+  title: 'Diagnóstico de Caída de Base de Datos',
+  client: 'Plataforma E-Commerce',
+  role: 'Especialista SysAdmin y Seguridad',
+  difficulty: 'Avanzado',
+  commands: ['systemctl', 'ss', 'tail'],
+  briefing: 'El sistema de facturación no logra conectarse a MySQL. Verifica el estado del servicio mysql con systemctl status, comprueba si el puerto 3306 está escuchando conexiones y revisa las últimas 10 líneas de /var/log/mysql/error.log.',
+  mascotHint: 'Consulta el servicio con systemctl status mysql, los puertos abiertos con ss -tulnp y el final del registro con tail -n 10.',
+  successMessage: '¡Diagnóstico clínico! Servicio, puerto y log verificados con salida limpia.',
+  steps: [
+    { id: 'c6_s1', label: 'Estado de MySQL', command: 'systemctl status mysql',
+      altCommands: ['systemctl status mysql.service'],
+      description: 'Ver si el servicio está caído o activo.' },
+    { id: 'c6_s2', label: 'Puerto 3306', command: 'ss -tulnp',
+      altCommands: ['ss -tln', 'ss -tuln', 'ss -lntp', 'ss -ltnp', 'ss -tulpn'],
+      description: 'Comprobar qué puertos escuchan conexiones.' },
+    { id: 'c6_s3', label: 'Últimas líneas del error.log', command: 'tail -n 10 /var/log/mysql/error.log',
+      altCommands: ['tail -10 /var/log/mysql/error.log', 'tail -n 10 /var/log/mysql/error.log'],
+      description: 'Revisar los últimos errores registrados.' },
+  ],
+  vfsChecks: [],
+  historyChecks: [
+    ['systemctl status mysql', 'systemctl status mysql.service'],
+    ['ss -tulnp', 'ss -tuln', 'ss -tln', 'ss -lntp', 'ss -ltnp', 'ss -tulpn'],
+    ['tail -n 10 /var/log/mysql/error.log', 'tail -10 /var/log/mysql/error.log'],
+  ],
+};
+
+export const MISSION_INTEGRADORA: ContractDefinition = {
+  id: 'mision-integradora', number: 7, isMission: true,
+  title: 'Auditoría de Seguridad, Red y Salud del Servidor',
+  client: 'Consejo Directivo',
+  role: 'Especialista SysAdmin · Auditoría Técnica',
+  difficulty: 'Avanzado',
+  commands: ['mkdir', 'getent', 'ip', 'ss', 'ps', 'journalctl', 'tar'],
+  briefing: 'Deja lista la auditoría técnica del servidor antes del pase a producción: verifica permisos de acceso (grupo sudo vía getent), comprueba qué puertos escuchan (ip -br a y ss -tuln), captura los 5 procesos con mayor consumo de memoria (ps aux --sort=-%mem | head -n 6) y documenta los errores recientes del diario (journalctl -p err -n 15). Todo empaquetado en reporte_sysadmin.tar.gz.',
+  mascotHint: 'Trabaja dentro de /tmp/auditoria_sys: primero el grupo sudo en usuarios_sudo.txt, luego la red en red_estado.txt, después la memoria en top_memoria.txt y los errores en errores_sistema.txt. Empaqueta todo al final con tar.',
+  successMessage: '¡Auditoría de élite! reporte_sysadmin.tar.gz contiene los 4 informes verificados.',
+  steps: [
+    { id: 'mi_s1', label: 'Directorio + grupo sudo', command: 'mkdir -p /tmp/auditoria_sys && cd /tmp/auditoria_sys',
+      altCommands: ['mkdir -p /tmp/auditoria_sys'],
+      description: 'Crear /tmp/auditoria_sys y ubicarse en él.' },
+    { id: 'mi_s2', label: 'Miembros del grupo sudo', command: 'getent group sudo > usuarios_sudo.txt',
+      altCommands: ['getent group sudo > /tmp/auditoria_sys/usuarios_sudo.txt'],
+      description: 'Guardar la lista del grupo sudo.' },
+    { id: 'mi_s3', label: 'Estado de red', command: 'ip -br a > red_estado.txt && ss -tuln >> red_estado.txt',
+      altCommands: ['ip -br a >> red_estado.txt', '{ ip -br a; echo "--- PUERTOS ---"; ss -tuln; } > red_estado.txt'],
+      description: 'Registrar interfaces y puertos en escucha.' },
+    { id: 'mi_s4', label: 'Procesos por memoria', command: 'ps aux --sort=-%mem | head -n 6 > top_memoria.txt',
+      altCommands: ['ps aux --sort=-%mem | head -n 6 > /tmp/auditoria_sys/top_memoria.txt'],
+      description: 'Capturar el top de memoria RAM.' },
+    { id: 'mi_s5', label: 'Errores del diario', command: 'journalctl -p err -n 15 --no-pager > errores_sistema.txt',
+      altCommands: ['journalctl -p err -n 15 > errores_sistema.txt', 'dmesg -T | tail -n 15 > errores_sistema.txt'],
+      description: 'Guardar los últimos 15 errores del sistema.' },
+    { id: 'mi_s6', label: 'Empaquetar auditoría', command: 'tar -czvf reporte_sysadmin.tar.gz usuarios_sudo.txt red_estado.txt top_memoria.txt errores_sistema.txt',
+      altCommands: ['tar -czf reporte_sysadmin.tar.gz usuarios_sudo.txt red_estado.txt top_memoria.txt errores_sistema.txt'],
+      description: 'Empaquetar los 4 informes en un solo .tar.gz.' },
+  ],
+  vfsChecks: [
+    { type: 'exists', path: '/tmp/auditoria_sys' },
+    { type: 'exists', path: '/tmp/auditoria_sys/usuarios_sudo.txt' },
+    { type: 'contains', path: '/tmp/auditoria_sys/usuarios_sudo.txt', expected: 'sudo' },
+    { type: 'exists', path: '/tmp/auditoria_sys/red_estado.txt' },
+    { type: 'contains', path: '/tmp/auditoria_sys/red_estado.txt', expected: 'eth0' },
+    { type: 'exists', path: '/tmp/auditoria_sys/top_memoria.txt' },
+    { type: 'contains', path: '/tmp/auditoria_sys/top_memoria.txt', expected: '%MEM' },
+    { type: 'exists', path: '/tmp/auditoria_sys/errores_sistema.txt' },
+    { type: 'exists', path: '/tmp/auditoria_sys/reporte_sysadmin.tar.gz' },
+  ],
+  customChecks: [
+    {
+      id: 'mi_errores_no_vacios',
+      label: 'errores_sistema.txt contiene al menos un error del diario',
+      test: (vfs: VFSNode): boolean => {
+        const node = findNode(vfs, '/tmp/auditoria_sys/errores_sistema.txt');
+        if (!node || node.type !== 'file') return false;
+        return (node.content || '').split('\n').some((l) => l.trim().length > 0);
+      },
+    },
+  ],
+  historyChecks: [],
+};
+
+/** Todos los encargos del simulador (Contratos 1–6 + Misión Integradora) */
+export const ALL_PRACTICAS: ContractDefinition[] = [
+  CONTRACT_1, CONTRACT_2, CONTRACT_3, CONTRACT_4, CONTRACT_5, CONTRACT_6, MISSION_INTEGRADORA,
+];
+
+/** Normaliza un comando para comparación tolerante (espacios + minúsculas) */
+export function normalizeCommand(input: string): string {
+  return input.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export interface ContractStepResult extends ContractStep {
+  done: boolean;
+}
+
+export interface ContractCheckResult {
+  label: string;
+  passed: boolean;
+}
+
+export interface ContractEvaluation {
+  def: ContractDefinition;
+  steps: ContractStepResult[];
+  checks: ContractCheckResult[];
+  /** true cuando TODAS las validaciones pasan → contrato completado */
+  completed: boolean;
+}
+
+function matchesCommand(executed: string, variants: string[]): boolean {
+  const norm = normalizeCommand(executed);
+  return variants.some((v) => normalizeCommand(v) === norm);
+}
+
+/**
+ * Evalúa un contrato/misión contra el estado actual del VFS y la
+ * bitácora de comandos (con códigos de salida reales del parser).
+ */
+export function evaluateContract(
+  def: ContractDefinition,
+  vfs: VFSNode,
+  commandLog: CommandLogEntry[],
+): ContractEvaluation {
+  const steps: ContractStepResult[] = def.steps.map((step) => ({
+    ...step,
+    done: commandLog.some((entry) =>
+      entry.exitCode === 0 && matchesCommand(entry.command, [step.command, ...(step.altCommands || [])]),
+    ),
+  }));
+
+  const checks: ContractCheckResult[] = [];
+
+  for (const chk of def.vfsChecks) {
+    checks.push({
+      label: vfsCheckLabel(chk),
+      passed: validateVfsChecks(vfs, [chk]),
+    });
+  }
+  for (const custom of def.customChecks ?? []) {
+    let passed = false;
     try {
-      localStorage.setItem(
-        `upta_progress_v4_${sessionUser.email.toLowerCase()}`,
-        JSON.stringify({ completedSteps, progressPercent, currentLevel }),
-      );
+      passed = custom.test(vfs);
     } catch {
-      // ignore storage errors
+      passed = false;
+    }
+    checks.push({ label: custom.label, passed });
+  }
+  for (const variants of def.historyChecks) {
+    checks.push({
+      label: `Historial OK (exitCode 0): ${variants[0]}`,
+      passed: commandLog.some((entry) => entry.exitCode === 0 && matchesCommand(entry.command, variants)),
+    });
+  }
+
+  const completed = checks.every((c) => c.passed);
+  return { def, steps, checks, completed };
+}
+
+function vfsCheckLabel(chk: VfsCheck): string {
+  switch (chk.type) {
+    case 'exists': return `Existe ${chk.path}`;
+    case 'not_exists': return `No existe ${chk.path}`;
+    case 'perms': return `Permisos ${chk.expected ?? '?'} en ${chk.path}`;
+    case 'contains': return `${chk.path} contiene «${chk.expected ?? ''}»`;
+    case 'owner': return `Propietario ${chk.expected ?? ''} en ${chk.path}`;
+    case 'acl': return `ACL ${chk.expected ?? ''} en ${chk.path}`;
+    default: return chk.path;
+  }
+}
+
+/** Primer paso pendiente del contrato (para «Cargar Contrato» en el simulador) */
+export function firstPendingStep(evaluation: ContractEvaluation): ContractStep | null {
+  return evaluation.steps.find((s) => !s.done) ?? evaluation.steps[0] ?? null;
+}
+
+// ─── Persistencia local de contratos por estudiante ────
+
+export interface ContractProgress {
+  completedIds: string[];
+  completedAt: Record<string, string>;
+}
+
+function contractKey(email: string): string {
+  return `upta_contracts_v1_${email.trim().toLowerCase()}`;
+}
+
+export function loadContractProgress(email: string | null | undefined): ContractProgress {
+  const empty: ContractProgress = { completedIds: [], completedAt: {} };
+  if (!email) return empty;
+  try {
+    const raw = localStorage.getItem(contractKey(email));
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<ContractProgress>;
+    const ids = Array.isArray(parsed.completedIds) ? parsed.completedIds.filter((i): i is string => typeof i === 'string') : [];
+    return { completedIds: ids, completedAt: parsed.completedAt && typeof parsed.completedAt === 'object' ? parsed.completedAt : {} };
+  } catch {
+    return empty;
+  }
+}
+
+export function saveContractProgress(email: string, progress: ContractProgress): void {
+  try {
+    localStorage.setItem(contractKey(email), JSON.stringify(progress));
+  } catch { /* ignore quota */ }
+}
+
+export function resetContractProgress(email: string): ContractProgress {
+  const fresh: ContractProgress = { completedIds: [], completedAt: {} };
+  saveContractProgress(email, fresh);
+  return fresh;
+}
+
+/** Marca contratos como completados; devuelve los recién completados */
+export function markContractsCompleted(
+  email: string,
+  evaluations: ContractEvaluation[],
+): { progress: ContractProgress; newlyCompleted: ContractDefinition[] } {
+  const current = loadContractProgress(email);
+  const newlyCompleted: ContractDefinition[] = [];
+  const completedSet = new Set(current.completedIds);
+  const completedAt = { ...current.completedAt };
+
+  for (const evaluation of evaluations) {
+    if (!evaluation.completed) continue;
+    if (completedSet.has(evaluation.def.id)) continue;
+    completedSet.add(evaluation.def.id);
+    completedAt[evaluation.def.id] = new Date().toISOString();
+    newlyCompleted.push(evaluation.def);
+  }
+
+  const progress: ContractProgress = { completedIds: [...completedSet], completedAt };
+  if (newlyCompleted.length > 0) saveContractProgress(email, progress);
+  return { progress, newlyCompleted };
+}
+
+export interface DifficultySummary {
+  total: number;
+  completed: number;
+  percent: number;
+}
+
+export interface ContractSummary {
+  total: number;
+  completed: number;
+  percent: number;
+  missionCompleted: boolean;
+  byDifficulty: Record<ContractDifficulty, DifficultySummary>;
+}
+
+export function summarizeContracts(progress: ContractProgress): ContractSummary {
+  const byDifficulty: Record<ContractDifficulty, DifficultySummary> = {
+    'Básico': { total: 0, completed: 0, percent: 0 },
+    'Intermedio': { total: 0, completed: 0, percent: 0 },
+    'Avanzado': { total: 0, completed: 0, percent: 0 },
+  };
+  let completed = 0;
+  for (const def of ALL_PRACTICAS) {
+    const bucket = byDifficulty[def.difficulty];
+    bucket.total += 1;
+    if (progress.completedIds.includes(def.id)) {
+      bucket.completed += 1;
+      completed += 1;
     }
   }
-
-  if (!targetUserId || targetUserId <= 0) {
-    return false;
+  for (const key of Object.keys(byDifficulty) as ContractDifficulty[]) {
+    const b = byDifficulty[key];
+    b.percent = b.total === 0 ? 0 : Math.round((b.completed / b.total) * 100);
   }
-
-  try {
-    await api.saveProgress({
-      user_id: targetUserId,
-      completed_steps: completedSteps,
-      progress_percent: progressPercent,
-      current_level: currentLevel,
-    });
-    return true;
-  } catch (err) {
-    console.warn('Sincronización de progreso pendiente:', err);
-    return false;
-  }
-}
-
-export async function syncStep(levels: MissionLevel[], userId?: number | null): Promise<boolean> {
-  return syncProgressToApi(levels, userId);
-}
-
-export async function resetProgress(userId?: number | null): Promise<boolean> {
-  const freshLevels = createDefaultLevels();
-  return syncProgressToApi(freshLevels, userId);
+  const total = ALL_PRACTICAS.length;
+  return {
+    total,
+    completed,
+    percent: total === 0 ? 0 : Math.round((completed / total) * 100),
+    missionCompleted: progress.completedIds.includes(MISSION_INTEGRADORA.id),
+    byDifficulty,
+  };
 }

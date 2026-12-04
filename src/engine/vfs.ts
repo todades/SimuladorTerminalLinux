@@ -277,7 +277,7 @@ export function buildBaseVFS(): VFSNode {
     '110,Pablo Navarro,BaseDatos,Analista Datos,1600,activo',
   ].join('\n');
   compartidoDir.children!.set('nomina_2026.csv', {
-    type: 'file', name: 'nomina_2026.csv', permissions: '-rw-r--r--',
+    type: 'file', name: 'nomina_2026.csv', permissions: '-rwxrwxrwx',
     owner: 'estudiante', group: 'estudiante', size: nominaCsv.length,
     content: nominaCsv, modified: now,
   });
