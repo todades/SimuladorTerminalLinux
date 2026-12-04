@@ -8,6 +8,7 @@ import Mascot, { MascotSpecies, MascotGender } from './Mascot';
 import MascotHud from './MascotHud';
 import MascotFx from './MascotFx';
 import { playSound } from '../utils/soundSynth';
+import { speakMascotMessage, stopMascotSpeech, isMascotVoiceEnabled, setMascotVoiceEnabled, onMascotVoiceChange } from '../utils/soundSynth';
 import {
   MascotState, IDLE_STATE, ARCHETYPES, getRank, MascotPose, PointTarget,
 } from '../engine/mascotEngine';
@@ -75,6 +76,36 @@ export default function MascotCompanion({
 
   // Regenerar partículas al cambiar de efecto
   useEffect(() => { setFxSeed((s) => s + 1); }, [st.fx, st.message]);
+
+  // ─── Voz de la mascota (Web Speech API, es-VE) ──────
+  const [voiceOn, setVoiceOn] = useState<boolean>(() => isMascotVoiceEnabled());
+
+  useEffect(() => onMascotVoiceChange((enabled) => setVoiceOn(enabled)), []);
+
+  // Las voces TTS pueden cargarse tarde en algunos navegadores
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener('voiceschanged', () => window.speechSynthesis.getVoices());
+    return () => stopMascotSpeech();
+  }, []);
+
+  // Voz: la mascota habla cada mensaje significativo
+  useEffect(() => {
+    if (!voiceOn || !st.message) return;
+    speakMascotMessage(st.message, species, gender, { hud: st.hud });
+  }, [st.message, species, gender, st.hud, voiceOn]);
+
+  const toggleVoice = useCallback(() => {
+    const next = !voiceOn;
+    setMascotVoiceEnabled(next);
+    setVoiceOn(next);
+    if (!next) stopMascotSpeech();
+    playSound('click');
+    if (next && st.message) {
+      speakMascotMessage(st.message, species, gender, { hud: st.hud, force: true });
+    }
+  }, [voiceOn, st.message, species, gender, st.hud]);
 
   // ─── Tipeo progresivo ───────────────────────────────
   useEffect(() => {
@@ -167,23 +198,23 @@ export default function MascotCompanion({
     >
       {/* ═══ Bocadillo con subtítulos grandes ═══ */}
       <div
-        className="relative rounded-2xl border-2 px-5 py-4 shadow-2xl backdrop-blur-sm bg-[#13161f]/95"
+        className="mascot-bubble relative rounded-2xl border-2 px-5 py-4 backdrop-blur-sm"
         style={{
           minWidth: 300, maxWidth: 440,
           borderColor: `${frameColor}70`,
-          boxShadow: `0 10px 36px rgba(0,0,0,.5), 0 0 26px ${frameColor}2a`,
+          ['--bubble-glow' as string]: `${frameColor}2a`,
         }}
       >
         {/* Cabecera: nombre + rol + rango */}
         <div className="flex items-center gap-2 mb-2 flex-wrap">
-          <span className="text-[13px] font-bold font-ui" style={{ color: frameColor }}>
+          <span className="mascot-accent text-[13px] font-bold font-ui" style={{ color: frameColor }}>
             {arch.name}
           </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-ui"
+          <span className="mascot-accent text-[10px] px-2 py-0.5 rounded-full font-ui"
             style={{ background: `${arch.accentColor}20`, color: arch.accentColor }}>
             {arch.role}
           </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-ui rank-pop"
+          <span className="mascot-accent text-[10px] px-2 py-0.5 rounded-full font-ui rank-pop"
             style={{ background: `${rank.color}22`, color: rank.color }}>
             {rank.icon} {rank.label}
           </span>
@@ -191,9 +222,18 @@ export default function MascotCompanion({
           <div className="ml-auto flex items-center gap-1" data-no-drag>
             <span className="text-[10px] text-[#475569] font-terminal mr-1 hidden sm:inline">⠿</span>
             <button
-              onClick={() => { setMinimized(true); playSound('click'); }}
+              onClick={toggleVoice}
+              title={voiceOn ? 'Silenciar voz de la mascota' : 'Activar voz de la mascota'}
+              aria-label={voiceOn ? 'Silenciar voz de la mascota' : 'Activar voz de la mascota'}
+              className="mascot-bubble-btn w-6 h-6 rounded-lg smooth-transition text-xs leading-none"
+            >
+              {voiceOn ? '🔊' : '🔇'}
+            </button>
+            <button
+              onClick={() => { setMinimized(true); playSound('click'); stopMascotSpeech(); }}
               title="Minimizar asistente"
-              className="w-6 h-6 rounded-lg bg-black/30 hover:bg-black/50 text-[#94a3b8] hover:text-white smooth-transition text-xs leading-none"
+              aria-label="Minimizar asistente"
+              className="mascot-bubble-btn w-6 h-6 rounded-lg smooth-transition text-xs leading-none"
             >
               ─
             </button>
@@ -201,7 +241,7 @@ export default function MascotCompanion({
         </div>
 
         {/* SUBTÍTULO GRANDE */}
-        <p className="font-body leading-relaxed text-white"
+        <p className="mascot-bubble-text font-body leading-relaxed"
           style={{ fontSize: 17, lineHeight: 1.55, fontWeight: 500, letterSpacing: '0.01em' }}>
           {typed}
           {typed.length < st.message.length && (
@@ -211,9 +251,9 @@ export default function MascotCompanion({
 
         {/* Indicador direccional */}
         {st.pointAt && (
-          <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-white/5">
+          <div className="mascot-bubble-divider flex items-center gap-1.5 mt-2.5 pt-2 border-t">
             <span className="text-xs">{POINT_LABEL[st.pointAt].icon}</span>
-            <span className="text-[11px] font-ui" style={{ color: frameColor }}>
+            <span className="mascot-accent text-[11px] font-ui" style={{ color: frameColor }}>
               {POINT_LABEL[st.pointAt].text}
             </span>
             <span className="point-arrow text-xs" style={{ color: frameColor }}>→</span>
@@ -221,7 +261,7 @@ export default function MascotCompanion({
         )}
 
         {/* Pico del bocadillo */}
-        <div className="absolute -right-[9px] bottom-7 w-4 h-4 rotate-45 border-r-2 border-b-2 bg-[#13161f]"
+        <div className="mascot-bubble-tip absolute -right-[9px] bottom-7 w-4 h-4 rotate-45 border-r-2 border-b-2"
           style={{ borderColor: `${frameColor}70` }} />
       </div>
 
