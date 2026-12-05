@@ -305,6 +305,12 @@ export function cleanSpeechText(raw: string): string {
 
   // Quita comas huérfanas al principio
   text = text.replace(/^[,.\s]+/, '').trim();
+  // La mascota habla corto: máximo ~170 caracteres
+  if (text.length > 170) {
+    const cut = text.slice(0, 170);
+    const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf(', '), cut.lastIndexOf(' '));
+    text = (stop > 60 ? cut.slice(0, stop) : cut.trimEnd()) + '…';
+  }
   return text;
 }
 
