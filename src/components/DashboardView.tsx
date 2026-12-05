@@ -12,16 +12,17 @@ import { playSound } from '../utils/soundSynth';
 
 type StatusFilter = 'todos' | 'completados' | 'progreso' | 'bloqueados';
 
-const TRAYECTO_TAG: Record<number, { label: string; color: string; icon: string }> = {
-  1: { label: 'T-I',   color: '#3B82F6', icon: '🔵' },
-  2: { label: 'T-II',  color: '#22C55E', icon: '🟢' },
-  3: { label: 'T-III', color: '#EAB308', icon: '🟡' },
-  4: { label: 'T-IV',  color: '#EF4444', icon: '🔴' },
+/** Fases del mapa de misiones (Básico → Intermedio → Avanzado) */
+const PHASE_TAG: Record<number, { label: string; color: string }> = {
+  1: { label: 'BÁSICO',     color: '#3B82F6' },
+  2: { label: 'INTERMEDIO', color: '#22C55E' },
+  3: { label: 'AVANZADO',   color: '#EF4444' },
 };
 
 interface DashboardViewProps {
   studentName: string;
-  trayecto: string;
+  /** @deprecated ya no se muestra: la ruta usa fases Básico/Intermedio/Avanzado */
+  trayecto?: string | null;
   mascotSpecies: MascotSpecies;
   mascotGender: MascotGender;
   levels: MissionLevel[];
@@ -35,7 +36,6 @@ interface DashboardViewProps {
 
 export default function DashboardView({
   studentName,
-  trayecto,
   mascotSpecies,
   mascotGender,
   levels,
@@ -211,7 +211,9 @@ export default function DashboardView({
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-white font-ui">🎯 Ruta de Aprendizaje</h3>
               <span className="text-[10px] text-[#64748b] font-body">
-                {trayecto} · Nivel {currentLevel?.id ?? 1} de {levels.length}
+                {(currentLevel?.id ?? 1) >= 100
+                  ? '🚨 Tarea Práctica'
+                  : `${PHASE_TAG[currentLevel?.trayectoId ?? 1]?.label ?? 'BÁSICO'} · Nivel ${currentLevel?.id ?? 1} de ${levels.filter((l) => l.id < 100).length}`}
               </span>
             </div>
 
@@ -306,7 +308,7 @@ export default function DashboardView({
                 const done = lvl.steps.filter((s) => s.completed).length;
                 const pct = Math.round((done / lvl.steps.length) * 100);
                 const isOpen = expanded === lvl.id;
-                const tag = TRAYECTO_TAG[lvl.trayectoId];
+                const tag = PHASE_TAG[lvl.trayectoId] ?? PHASE_TAG[1];
                 return (
                   <div
                     key={lvl.id}
@@ -500,4 +502,3 @@ export default function DashboardView({
     </div>
   );
 }
-

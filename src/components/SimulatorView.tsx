@@ -4,7 +4,7 @@
 // Mascota con 3 estados: reposo · pista (30s inactivo/error) · éxito
 // ============================================================
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { MascotSpecies, MascotGender } from './Mascot';
 import MascotCompanion from './MascotCompanion';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../engine/terminalEngine';
 import {
   MissionLevel, MissionStep, checkStepCompletion, calculateProgress,
+  getScenarioForLevel,
 } from '../engine/progressEngine';
 import CensoPanel from './CensoPanel';
 import { VFSNode, findNode } from '../engine/vfs';
@@ -58,7 +59,6 @@ function lineClass(l: TerminalLine): string {
 interface MachineSnapshot {
   state: TerminalState;
   lines: TerminalLine[];
-  prompt: string;
 }
 let machineCache: MachineSnapshot | null = null;
 
@@ -86,9 +86,6 @@ export default function SimulatorView({
   );
   const [currentInput, setCurrentInput] = useState('');
   const [lines, setLines] = useState<TerminalLine[]>(() => machineCache?.lines ?? []);
-  const [prompt, setPrompt] = useState(
-    () => machineCache?.prompt ?? getPrompt('/home/estudiante'),
-  );
   const [histIdx, setHistIdx] = useState(-1);
   const [railTab, setRailTab] = useState<'mision' | 'censo'>('mision');
   const [vfsTree, setVfsTree] = useState<string[]>([]);
@@ -179,10 +176,17 @@ export default function SimulatorView({
 
   useEffect(() => { buildTree(termState.vfs); }, [termState, buildTree]);
 
+  const currentLevel = useMemo(
+    () => levels.find((l) => l.unlocked && !l.completed) ?? levels[levels.length - 1],
+    [levels],
+  );
+  const scenario = getScenarioForLevel(currentLevel?.id ?? null);
+  const prompt = getPrompt(termState.cwd, scenario?.host);
+
   // Guardar el estado de la máquina para que sobreviva al apagado
   useEffect(() => {
-    machineCache = { state: termState, lines, prompt };
-  }, [termState, lines, prompt]);
+    machineCache = { state: termState, lines };
+  }, [termState, lines]);
 
   // ─── Temporizador de inactividad (30s → pista) ─────
   const resetIdleTimer = useCallback(() => {
@@ -228,7 +232,6 @@ export default function SimulatorView({
         { command: trimmed, exitCode: result.exitCode, at: Date.now() }],
     };
     setTermState(next);
-    setPrompt(getPrompt(result.newCwd));
     setHistIdx(-1);
 
     const cloned = levels.map((l) => ({ ...l, steps: l.steps.map((s) => ({ ...s })) }));
@@ -371,7 +374,6 @@ export default function SimulatorView({
     machineCache = null;
     const fresh = createTerminalState(studentName);
     setTermState(fresh); setLines([]); setCurrentInput('');
-    setPrompt(getPrompt(fresh.cwd));
     onReset();
     tabUsed.current = false;
     applyMascot(restState(mascotSpecies,
@@ -391,7 +393,7 @@ export default function SimulatorView({
               <div className="flex items-center gap-2">
                 <span className="text-xs">🐧</span>
                 <span className="text-[11px] text-[#94a3b8] font-ui font-medium">
-                  UPTA GNU/Linux — Máquina Virtual
+                  {scenario ? `${scenario.title} — Máquina Virtual` : 'UPTA GNU/Linux — Máquina Virtual'}
                 </span>
                 <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#22c55e]/15 text-[#4ade80] font-ui">
                   EN LÍNEA
@@ -404,7 +406,7 @@ export default function SimulatorView({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] text-[#64748b] font-terminal hidden sm:block">
-                  {studentName}@upta
+                  {studentName}@{scenario?.host ?? 'upta'}
                 </span>
                 <button
                   onClick={() => { playSound('click'); setSearchOpen(true); }}
@@ -475,8 +477,10 @@ export default function SimulatorView({
                 <div className="flex-1 overflow-y-auto p-2.5">
                   {levels.filter((l) => l.unlocked).map((lvl) => (
                     <div key={lvl.id} className="mb-3">
-                      <h4 className={`text-[10px] font-bold font-ui mb-1.5 px-1 ${lvl.completed ? 'text-[#22c55e]' : 'text-white'}`}>
-                        {lvl.completed ? '✅ ' : '▶ '}{lvl.name}
+                      <h4 className={`text-[10px] font-bold font-ui mb-1.5 px-1 ${
+                        lvl.completed ? 'text-[#22c55e]' : lvl.id >= 100 ? 'text-[#fdba74] border-l-2 border-[#f97316] pl-2' : 'text-white'
+                      }`}>
+                        {lvl.completed ? '✅ ' : lvl.id >= 100 ? '🚨 ' : '▶ '}{lvl.name}
                       </h4>
                       <div className="space-y-1">
                         {lvl.steps.map((s) => (
@@ -536,12 +540,24 @@ export default function SimulatorView({
                   onClick={() => inputRef.current?.focus()}
                 >
                   {lines.length === 0 && (
-                    <div className="mb-3 text-[#6366f1] text-[11px] leading-relaxed">
-                      <div>╔═══════════════════════════════════════════╗</div>
-                      <div>║   🐧  UPTA Terminal Lab · Simulador       ║</div>
-                      <div>║   Usuario: {studentName.slice(0, 24).padEnd(24)}   ║</div>
-                      <div>║   Escribe "help" para ver los comandos    ║</div>
-                      <div>╚═══════════════════════════════════════════╝</div>
+                    <div className={`mb-3 text-[11px] leading-relaxed ${scenario ? 'text-[#fb923c]' : 'text-[#6366f1]'}`}>
+                      {scenario ? (
+                        <>
+                          <div>╔═══════════════════════════════════════════╗</div>
+                          <div>║ 🚨  CASO REAL · {scenario.title.slice(0, 24).padEnd(24)}║</div>
+                          <div>║   Resuelve la tarea paso a paso como        ║</div>
+                          <div>║   en producción. Esto no es un simulacro.    ║</div>
+                          <div>╚═══════════════════════════════════════════╝</div>
+                        </>
+                      ) : (
+                        <>
+                          <div>╔═══════════════════════════════════════════╗</div>
+                          <div>║   🐧  UPTA Terminal Lab · Simulador       ║</div>
+                          <div>║   Usuario: {studentName.slice(0, 24).padEnd(24)}   ║</div>
+                          <div>║   Escribe "help" para ver los comandos    ║</div>
+                          <div>╚═══════════════════════════════════════════╝</div>
+                        </>
+                      )}
                     </div>
                   )}
 
