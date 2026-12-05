@@ -74,14 +74,11 @@ export default function DashboardView({
   // ─── Navegación libre por niveles ──────────────────
   const [expanded, setExpanded] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [trayFilter, setTrayFilter] = useState<number | 'todos'>('todos');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
 
   const filteredLevels = useMemo(() => {
     const q = query.trim().toLowerCase();
     return levels.filter((lvl) => {
-      if (trayFilter !== 'todos' && lvl.trayectoId !== trayFilter) return false;
-
       if (statusFilter === 'completados' && !lvl.completed) return false;
       if (statusFilter === 'progreso' && (lvl.completed || !lvl.unlocked)) return false;
       if (statusFilter === 'bloqueados' && lvl.unlocked) return false;
@@ -94,12 +91,12 @@ export default function DashboardView({
       ].join(' ').toLowerCase();
       return haystack.includes(q);
     });
-  }, [levels, query, trayFilter, statusFilter]);
+  }, [levels, query, statusFilter]);
 
-  const hasFilters = query.trim() !== '' || trayFilter !== 'todos' || statusFilter !== 'todos';
+  const hasFilters = query.trim() !== '' || statusFilter !== 'todos';
 
   const clearFilters = () => {
-    setQuery(''); setTrayFilter('todos'); setStatusFilter('todos');
+    setQuery(''); setStatusFilter('todos');
     playSound('click');
   };
 
@@ -258,36 +255,6 @@ export default function DashboardView({
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {/* Filtro por Trayecto */}
-                <button
-                  onClick={() => { setTrayFilter('todos'); playSound('click'); }}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold font-ui smooth-transition border ${
-                    trayFilter === 'todos'
-                      ? 'bg-[#7c3aed]/25 border-[#7c3aed]/50 text-white'
-                      : 'bg-[#0e111a] border-[#1f2430] text-[#64748b] hover:text-white'
-                  }`}
-                >
-                  Todos
-                </button>
-                {[1, 2, 3, 4].map((t) => {
-                  const tag = TRAYECTO_TAG[t];
-                  const sel = trayFilter === t;
-                  return (
-                    <button
-                      key={t}
-                      onClick={() => { setTrayFilter(sel ? 'todos' : t); playSound('click'); }}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold font-ui smooth-transition border ${
-                        sel ? 'text-white' : 'bg-[#0e111a] border-[#1f2430] text-[#64748b] hover:text-white'
-                      }`}
-                      style={sel ? { background: `${tag.color}28`, borderColor: `${tag.color}70` } : {}}
-                    >
-                      {tag.icon} {tag.label}
-                    </button>
-                  );
-                })}
-
-                <span className="w-px bg-[#1f2430] mx-1" />
-
                 {/* Filtro por estado */}
                 {([
                   ['todos', 'Estado'],
@@ -366,10 +333,6 @@ export default function DashboardView({
                           {lvl.completed ? '✅ ' : lvl.unlocked ? '' : '🔒 '}{lvl.name}
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full font-ui"
-                            style={{ background: `${tag.color}22`, color: tag.color }}>
-                            {tag.label}
-                          </span>
                           <span className="text-[10px] font-terminal text-[#64748b]">
                             {done}/{lvl.steps.length}
                           </span>
@@ -537,3 +500,4 @@ export default function DashboardView({
     </div>
   );
 }
+
