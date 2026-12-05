@@ -426,6 +426,10 @@ body {
 
 /* Texto */
 [data-theme='light'] .text-white { color: #0f172a !important; }
+/* …salvo sobre botones de color sólido/degradado, donde el blanco sí contrasta */
+[data-theme='light'] .btn-mission.text-white,
+[data-theme='light'] .bg-\[\#7c3aed\].text-white,
+[data-theme='light'] .bg-\[\#22c55e\].text-white { color: #ffffff !important; }
 [data-theme='light'] .text-\[\#94a3b8\] { color: #475569 !important; }
 [data-theme='light'] .text-\[\#64748b\] { color: #64748b !important; }
 [data-theme='light'] .text-\[\#475569\] { color: #94a3b8 !important; }
@@ -466,6 +470,29 @@ body {
 
 /* Scrollbar en claro */
 [data-theme='light'] *::-webkit-scrollbar-thumb { background-color: #cbd5e1; }
+
+/* ─── Burbuja de la mascota: legible en ambos temas ───── */
+.mascot-bubble {
+  background-color: rgba(19, 22, 31, 0.96);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5), 0 0 26px var(--bubble-glow, transparent);
+}
+.mascot-bubble-tip     { background-color: #13161f; }
+.mascot-bubble-text    { color: #ffffff; }
+.mascot-bubble-divider { border-color: rgba(255, 255, 255, 0.08); }
+.mascot-bubble-btn     { background-color: rgba(0, 0, 0, 0.3); color: #94a3b8; }
+.mascot-bubble-btn:hover { background-color: rgba(0, 0, 0, 0.5); color: #ffffff; }
+
+[data-theme='light'] .mascot-bubble {
+  background-color: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18), 0 0 22px var(--bubble-glow, transparent);
+}
+[data-theme='light'] .mascot-bubble-tip     { background-color: #ffffff; }
+[data-theme='light'] .mascot-bubble-text    { color: #0f172a; }
+[data-theme='light'] .mascot-bubble-divider { border-color: rgba(15, 23, 42, 0.1); }
+[data-theme='light'] .mascot-bubble-btn     { background-color: rgba(15, 23, 42, 0.07); color: #475569; }
+[data-theme='light'] .mascot-bubble-btn:hover { background-color: rgba(15, 23, 42, 0.14); color: #0f172a; }
+/* Los acentos de cada mascota (ámbar, naranja, verde…) se oscurecen sobre blanco */
+[data-theme='light'] .mascot-bubble .mascot-accent { filter: brightness(0.6) saturate(1.5); }
 
 /* Transición suave al alternar tema */
 html { transition: background-color 0.3s ease; }
