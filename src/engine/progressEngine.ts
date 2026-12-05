@@ -1,10 +1,7 @@
 // ============================================================
-// 📊 PROGRESS ENGINE — 4 Trayectos × 3 Niveles + Contratos
+// 📊 PROGRESS ENGINE — 4 Trayectos × 3 Niveles + Tareas Prácticas
 // Motor de misiones gamificado con feedback de mascota
 // ============================================================
-
-import { VFSNode, findNode, validateVfsChecks, VfsCheck } from './vfs';
-import { CommandLogEntry } from './terminalEngine';
 
 export type TrayectoId = 1 | 2 | 3 | 4;
 
@@ -566,6 +563,164 @@ export function createDefaultTrayectos(): Trayecto[] {
   ];
 }
 
+// ═══════════════════════════════════════════════════════════
+// 🚨 TAREAS PRÁCTICAS DE CAMPO (casos reales tipo "hago esto en producción")
+// Se desbloquean como hitos globales:
+//   · TAREA 1 (id 101): al completar los niveles 1–5
+//   · TAREA 2 (id 102): al completar los niveles 6–12
+// ═══════════════════════════════════════════════════════════
+
+function tarea1TechAndes(): MissionLevel {
+  return {
+    id: 101, trayectoId: 2,
+    name: '🚨 TAREA PRÁCTICA: Incidente en TechAndes',
+    description: 'Caso real de soporte: diagnostica, corrige y documenta un incidente nocturno en el servidor.',
+    unlocked: false, completed: false,
+    steps: [
+      { id: 'tp1_s01', command: 'pwd', required: true, completed: false,
+        description: 'Confirma en qué ruta exacta te encuentras.',
+        hint: 'pwd', expectedOutput: '/home/estudiante',
+        mascotRest: 'Primero la ubicación: pwd.', mascotTip: 'Escribe pwd.', mascotSuccess: 'Ahí estás.' },
+      { id: 'tp1_s02', command: 'ls -la /var/log', altCommands: ['ls -la /var/log/', 'ls -lah /var/log', 'ls -l /var/log'], required: true, completed: false,
+        description: 'Inspecciona /var/log con permisos, dueños y ocultos.',
+        hint: 'ls -la /var/log',
+        mascotRest: 'Los logs ocultan cosas: ls -la.', mascotTip: 'Prueba ls -la /var/log.', mascotSuccess: 'Registros a la vista.' },
+      { id: 'tp1_s03', command: 'cd /home/estudiante/documentos', altCommands: ['cd documentos', 'cd /home/estudiante/documentos/'], required: true, completed: false,
+        description: 'Entra a tu directorio de documentos.',
+        hint: 'cd documentos',
+        mascotRest: 'Tu espacio de trabajo es documentos.', mascotTip: 'cd documentos', mascotSuccess: 'En tu carpeta.' },
+      { id: 'tp1_s04', command: 'head -n 5 diario.txt', altCommands: ['head -5 diario.txt', 'head -n 5 /home/estudiante/documentos/diario.txt', 'head /home/estudiante/documentos/diario.txt'], required: true, completed: false,
+        description: 'Lee solo las primeras 5 líneas del diario del día.',
+        hint: 'head -n 5 diario.txt',
+        mascotRest: 'Empieza por el principio: head.', mascotTip: 'head -n 5 diario.txt', mascotSuccess: 'Así empezó el día.' },
+      { id: 'tp1_s05', command: 'mkdir -p proyectos/modulo1', altCommands: ['mkdir -p /home/estudiante/documentos/proyectos/modulo1'], required: true, completed: false,
+        description: 'Crea de un solo golpe la ruta anidada proyectos/modulo1.',
+        hint: 'mkdir -p crea padres automáticamente',
+        mascotRest: 'Un golpe: mkdir -p.', mascotTip: 'mkdir -p proyectos/modulo1', mascotSuccess: 'Estructura creada.' },
+      { id: 'tp1_s06', command: 'touch proyectos/modulo1/reporte.txt', altCommands: ['touch /home/estudiante/documentos/proyectos/modulo1/reporte.txt'], required: true, completed: false,
+        description: 'Crea el archivo vacío reporte.txt en modulo1.',
+        hint: 'touch proyectos/modulo1/reporte.txt',
+        mascotRest: 'touch crea el archivo vacío.', mascotTip: 'touch proyectos/modulo1/reporte.txt', mascotSuccess: 'Archivo listo.' },
+      { id: 'tp1_s07', command: 'echo "Sistema Operativo Linux UPTA" > proyectos/modulo1/reporte.txt', altCommands: ["echo 'Sistema Operativo Linux UPTA' > proyectos/modulo1/reporte.txt", 'echo Sistema Operativo Linux UPTA > proyectos/modulo1/reporte.txt', 'echo "Sistema Operativo Linux UPTA" > /home/estudiante/documentos/proyectos/modulo1/reporte.txt'], required: true, completed: false,
+        description: 'Escribe el título oficial en reporte.txt (sobrescribir).',
+        hint: 'echo "…" > archivo',
+        mascotRest: 'Shell escribe: echo con >.', mascotTip: 'echo "Sistema Operativo Linux UPTA" > proyectos/modulo1/reporte.txt', mascotSuccess: 'Encabezado escrito.' },
+      { id: 'tp1_s08', command: 'cp proyectos/modulo1/reporte.txt proyectos/modulo1/backup.txt', altCommands: ['cp /home/estudiante/documentos/proyectos/modulo1/reporte.txt /home/estudiante/documentos/proyectos/modulo1/backup.txt'], required: true, completed: false,
+        description: 'Respalda el reporte como backup.txt.',
+        hint: 'cp origen destino',
+        mascotRest: 'Respaldos primero: cp.', mascotTip: 'cp proyectos/modulo1/reporte.txt proyectos/modulo1/backup.txt', mascotSuccess: 'Copia de seguridad hecha.' },
+      { id: 'tp1_s09', command: 'chmod 600 proyectos/modulo1/backup.txt', altCommands: ['chmod 600 /home/estudiante/documentos/proyectos/modulo1/backup.txt'], required: true, completed: false,
+        description: 'Restringe backup.txt: solo el dueño puede leer/escribir.',
+        hint: 'chmod 600 = rw-------',
+        mascotRest: 'Datos sensibles: 600.', mascotTip: 'chmod 600 proyectos/modulo1/backup.txt', mascotSuccess: 'Solo tú puedes leerlo.' },
+      { id: 'tp1_s10', command: 'chmod 755 proyectos/modulo1', altCommands: ['chmod 755 /home/estudiante/documentos/proyectos/modulo1'], required: true, completed: false,
+        description: 'Que la carpeta permita lectura y navegación estándar.',
+        hint: 'chmod 755 = rwxr-xr-x',
+        mascotRest: 'Directorios navegables: 755.', mascotTip: 'chmod 755 proyectos/modulo1', mascotSuccess: 'Carpeta accesible.' },
+      { id: 'tp1_s11', command: 'whoami', required: true, completed: false,
+        description: 'Confirma con qué usuario firmas la auditoría.',
+        hint: 'whoami', expectedOutput: 'estudiante',
+        mascotRest: '¿Quién eres ante el sistema?', mascotTip: 'whoami', mascotSuccess: 'estudiante. Firmado.' },
+      { id: 'tp1_s12', command: 'tail -n 15 /var/log/sys_events.log', altCommands: ['tail -15 /var/log/sys_events.log'], required: true, completed: false,
+        description: 'Mira las últimas 15 líneas del registro del incidente.',
+        hint: 'tail -n 15 /var/log/sys_events.log',
+        mascotRest: 'El final cuenta la historia: tail.', mascotTip: 'tail -n 15 /var/log/sys_events.log', mascotSuccess: 'Eventos recientes vistos.' },
+      { id: 'tp1_s13', command: 'grep "ERROR" /var/log/sys_events.log', altCommands: ['grep ERROR /var/log/sys_events.log', "grep 'ERROR' /var/log/sys_events.log", "grep -n ERROR /var/log/sys_events.log"], required: true, completed: false,
+        description: 'Aísla únicamente las líneas ERROR.',
+        hint: 'grep "ERROR" /var/log/sys_events.log',
+        mascotRest: 'grep es el sabueso de ERROR.', mascotTip: 'grep "ERROR" /var/log/sys_events.log', mascotSuccess: 'Errores aislados.' },
+      { id: 'tp1_s14', command: 'find /home -name "*.conf"', altCommands: ["find /home -name '*.conf'", 'find /home -name *.conf'], required: true, completed: false,
+        description: 'Localiza todas las configuraciones .conf bajo /home.',
+        hint: 'find /home -name "*.conf"',
+        mascotRest: 'find buscan en tiempo real.', mascotTip: 'find /home -name "*.conf"', mascotSuccess: 'Configuraciones encontradas.' },
+      { id: 'tp1_s15', command: 'grep "WARNING" /var/log/sys_events.log | wc -l', altCommands: ['grep WARNING /var/log/sys_events.log | wc -l', "grep -c WARNING /var/log/sys_events.log", "grep -i warning /var/log/sys_events.log | wc -l"], required: true, completed: false,
+        description: 'Cuántas alertas WARNING hubo anoche.',
+        hint: 'grep "WARNING" … | wc -l (son 14)', expectedOutput: '14',
+        mascotRest: 'Tubería: grep | wc -l.', mascotTip: 'grep "WARNING" /var/log/sys_events.log | wc -l', mascotSuccess: '14 alertas. Dato duro.' },
+      { id: 'tp1_s16', command: 'cat usuarios.txt | sort | uniq > usuarios_ordenados.txt', altCommands: ['sort usuarios.txt | uniq > usuarios_ordenados.txt', 'sort usuarios.txt | uniq -d > /dev/null && sort usuarios.txt | uniq > usuarios_ordenados.txt', 'cat /home/estudiante/usuarios.txt | sort | uniq > /home/estudiante/usuarios_ordenados.txt'], required: true, completed: false,
+        description: 'Depura duplicados: cat → sort → uniq, salida anexada al archivo nuevo.',
+        hint: 'cat usuarios.txt | sort | uniq > usuarios_ordenados.txt',
+        mascotRest: 'uniq solo fusiona vecinos: ordena antes.', mascotTip: 'cat usuarios.txt | sort | uniq > usuarios_ordenados.txt', mascotSuccess: 'Lista depurada.' },
+      { id: 'tp1_s17', command: 'echo "Auditoría completada por estudiante" >> usuarios_ordenados.txt', altCommands: ["echo 'Auditoría completada por estudiante' >> usuarios_ordenados.txt", 'echo Auditoría completada por estudiante >> usuarios_ordenados.txt'], required: true, completed: false,
+        description: 'AÑADE la firma de la auditoría al final del archivo (>> no borra).',
+        hint: '>> anexa sin borrar',
+        mascotRest: 'Tu firma: >> anexa.', mascotTip: 'echo "Auditoría completada por estudiante" >> usuarios_ordenados.txt', mascotSuccess: 'Auditoría firmada. Caso cerrado. 🔍' },
+    ],
+  };
+}
+
+function tarea2FortiGuard(): MissionLevel {
+  return {
+    id: 102, trayectoId: 3,
+    name: '🚨 TAREA PRÁCTICA: Intrusión en FortiGuard',
+    description: 'Facturación caída: servicio zombie, puerto sospechoso y nómina abierta al mundo.',
+    unlocked: false, completed: false,
+    steps: [
+      { id: 'tp2_s01', command: 'cd /srv/compartido', altCommands: ['cd /srv/compartido/'], required: true, completed: false,
+        description: 'Ubícate en el recurso compartido con la nómina.',
+        hint: 'cd /srv/compartido',
+        mascotRest: 'Primero la escena del incidente.', mascotTip: 'cd /srv/compartido', mascotSuccess: 'Escena localizada.' },
+      { id: 'tp2_s02', command: 'ls -la', altCommands: ['ls -la /srv/compartido', 'ls -lah'], required: true, completed: false,
+        description: 'Mira permisos: alguien dejó nomina_2026.csv abierto.',
+        hint: 'ls -la',
+        mascotRest: 'ls -la delata permisos abiertos.', mascotTip: 'ls -la', mascotSuccess: 'Puerta abierta. Confirmada.' },
+      { id: 'tp2_s03', command: 'chmod 600 nomina_2026.csv', altCommands: ['chmod u=rw,go= nomina_2026.csv'], required: true, completed: false,
+        description: 'Cierra acceso: solo el dueño lee/escribe.',
+        hint: 'chmod 600',
+        mascotRest: 'Herida primero: cerrar la nómina.', mascotTip: 'chmod 600 nomina_2026.csv', mascotSuccess: 'Nómina blindada.' },
+      { id: 'tp2_s04', command: 'tar -czvf nomina_segura.tar.gz nomina_2026.csv', altCommands: ['tar -czf nomina_segura.tar.gz nomina_2026.csv', 'tar czvf nomina_segura.tar.gz nomina_2026.csv'], required: true, completed: false,
+        description: 'Empaqueta la evidencia segura con compresión.',
+        hint: 'tar -czvf paquete archivo',
+        mascotRest: 'Empaqueta la evidencia ya.', mascotTip: 'tar -czvf nomina_segura.tar.gz nomina_2026.csv', mascotSuccess: 'Evidencia empaquetada.' },
+      { id: 'tp2_s05', command: 'tail -n 10 /var/log/mysql/error.log', altCommands: ['tail -10 /var/log/mysql/error.log'], required: true, completed: false,
+        description: 'Lee las últimas 10 líneas del error.log de MySQL.',
+        hint: 'tail -n 10 /var/log/mysql/error.log',
+        mascotRest: 'El log del motor: tail.', mascotTip: 'tail -n 10 /var/log/mysql/error.log', mascotSuccess: 'Hora del fallo: 03:12.' },
+      { id: 'tp2_s06', command: 'grep "ERROR" /var/log/mysql/error.log | wc -l', altCommands: ['grep ERROR /var/log/mysql/error.log | wc -l', 'grep -c "ERROR" /var/log/mysql/error.log', 'grep -c ERROR /var/log/mysql/error.log'], required: true, completed: false,
+        description: 'Cuenta cuántos errores registró MySQL.',
+        hint: 'grep "ERROR" … | wc -l',
+        mascotRest: 'Cuenta los cadáveres: grep | wc.', mascotTip: 'grep "ERROR" /var/log/mysql/error.log | wc -l', mascotSuccess: 'Errores contados.' },
+      { id: 'tp2_s07', command: 'systemctl status mysql', altCommands: ['systemctl status mysql.service'], required: true, completed: false,
+        description: 'Verifica si mysqld vive o está en caída.',
+        hint: 'systemctl status mysql',
+        mascotRest: 'Pulso del servicio: status.', mascotTip: 'systemctl status mysql', mascotSuccess: 'Servicio muerto confirmado.' },
+      { id: 'tp2_s08', command: 'ss -tuln', altCommands: ['ss -tulnp', 'ss -tln', 'ss -tulpn'], required: true, completed: false,
+        description: '¿El puerto 3306 escucha algo?',
+        hint: 'ss -tuln',
+        mascotRest: 'Puertos abiertos: ss.', mascotTip: 'ss -tuln', mascotSuccess: '3306 mudo. Cero respuesta.' },
+      { id: 'tp2_s09', command: 'journalctl -p err -n 10 --no-pager', altCommands: ['journalctl -p err -n 10', 'journalctl -x -p err -n 10'], required: true, completed: false,
+        description: 'Los 10 errores más graves del diario del sistema.',
+        hint: 'journalctl -p err -n 10',
+        mascotRest: 'El diario del núcleo: journalctl.', mascotTip: 'journalctl -p err -n 10 --no-pager', mascotSuccess: 'Errores de madrugada visibles.' },
+      { id: 'tp2_s10', command: 'ps aux --sort=-%mem | head -n 3', altCommands: ['ps aux --sort=-%mem | head -3'], required: true, completed: false,
+        description: '¿Quién devoró la memoria en la madrugada?',
+        hint: 'ps aux --sort=-%mem | head -n 3',
+        mascotRest: 'El devorador de RAM está entre ellos.', mascotTip: 'ps aux --sort=-%mem | head -n 3', mascotSuccess: 'Culpable identificado.' },
+      { id: 'tp2_s11', command: 'df -h', altCommands: ['df -h /', 'df -hT'], required: true, completed: false,
+        description: '¿Disco lleno? Siempre sospechoso número uno.',
+        hint: 'df -h',
+        mascotRest: 'Primer sospechoso: disco lleno.', mascotTip: 'df -h', mascotSuccess: '58%: sin presión de disco.' },
+      { id: 'tp2_s12', command: 'last -n 5', altCommands: ['last -5'], required: true, completed: false,
+        description: '¿Quién estuvo conectado anoche?',
+        hint: 'last -n 5',
+        mascotRest: 'El libro de visitas: last.', mascotTip: 'last -n 5', mascotSuccess: 'Conexiones nocturnas. Registrado.' },
+      { id: 'tp2_s13', command: 'id', required: true, completed: false,
+        description: 'Confirma tu UID/GID antes de cerrar el caso.',
+        hint: 'id', expectedOutput: 'estudiante',
+        mascotRest: 'Tu identidad: id.', mascotTip: 'id', mascotSuccess: 'Identidad en orden.' },
+      { id: 'tp2_s14', command: 'journalctl -u mysql -n 10 --no-pager', altCommands: ['journalctl -u mysql -n 10'], required: true, completed: false,
+        description: 'El diario del caso mysql: OOM killer confirmado.',
+        hint: 'journalctl -u mysql -n 10',
+        mascotRest: 'Diario por unidad: -u mysql.', mascotTip: 'journalctl -u mysql -n 10 --no-pager', mascotSuccess: 'OOM confirmado en el diario.' },
+    ],
+  };
+}
+
+/** Las dos tareas prácticas de campo */
+export function createTareaLevels(): MissionLevel[] {
+  return [tarea1TechAndes(), tarea2FortiGuard()];
+}
+
 // ─── Backward compatibility ─────────────────────────────
 
 export interface MissionLevel {
@@ -579,7 +734,17 @@ export interface MissionLevel {
 }
 
 export function createDefaultLevels(): MissionLevel[] {
-  return createDefaultTrayectos().flatMap((t) => t.levels);
+  return [...createDefaultTrayectos().flatMap((t) => t.levels), ...createTareaLevels()];
+}
+
+/**
+ * Conserva el progreso guardado y añade niveles nuevos del catálogo
+ * (p. ej. las TAREAS PRÁCTICAS 101/102 en instalaciones viejas).
+ */
+export function mergeWithDefaultLevels(saved: MissionLevel[]): MissionLevel[] {
+  const defaults = createDefaultLevels();
+  const byId = new Map(saved.map((l) => [l.id, l]));
+  return defaults.map((d) => byId.get(d.id) ?? d);
 }
 
 // ─── Progress calculation ─────────────────────────────
@@ -628,14 +793,14 @@ export function checkStepCompletion(
       level.completed = true;
       // Unlock next level in same trayecto
       const nextIdx = levels.findIndex(
-        (l) => l.trayectoId === level.trayectoId && l.id === level.id + 1,
+        (l) => l.trayectoId === level.trayectoId && l.id === level.id + 1 && l.id < 100,
       );
       if (nextIdx >= 0) {
         levels[nextIdx].unlocked = true;
       }
       // Unlock next trayecto's first level if all levels in current trayecto done
       const allTrayectoDone = levels
-        .filter((l) => l.trayectoId === level.trayectoId)
+        .filter((l) => l.trayectoId === level.trayectoId && l.id < 100)
         .every((l) => l.completed);
       if (allTrayectoDone) {
         const nextTrayecto = level.trayectoId + 1;
@@ -645,6 +810,19 @@ export function checkStepCompletion(
         }
       }
     }
+  }
+
+  // ─── TAREAS PRÁCTICAS: desbloqueo por hito global ───
+  const byId = (id: number) => levels.find((l) => l.id === id);
+  const tarea1 = byId(101);
+  const tarea2 = byId(102);
+  if (tarea1 && !tarea1.unlocked
+      && [1, 2, 3, 4, 5].every((id) => byId(id)?.completed)) {
+    tarea1.unlocked = true;
+  }
+  if (tarea2 && !tarea2.unlocked
+      && [6, 7, 8, 9, 10, 11, 12].every((id) => byId(id)?.completed)) {
+    tarea2.unlocked = true;
   }
 
   return { stepCompleted: completedStep, levels };
@@ -694,488 +872,3 @@ export async function resetProgress(): Promise<boolean> {
   }
 }
 
-// ═══════════════════════════════════════════════════════════
-// 📜 CONTRATOS PROFESIONALES Y MISIÓN INTEGRADORA
-// Catálogo de encargos (Contratos 1–6 + Misión) con validación
-// automática sobre el VFS y el historial de comandos.
-// ═══════════════════════════════════════════════════════════
-
-export type ContractDifficulty = 'Básico' | 'Intermedio' | 'Avanzado';
-
-export interface ContractStep {
-  id: string;
-  label: string;
-  command: string;
-  altCommands?: string[];
-  description: string;
-}
-
-export interface CustomContractCheck {
-  id: string;
-  label: string;
-  test: (vfs: VFSNode) => boolean;
-}
-
-export interface ContractDefinition {
-  id: string;
-  number: number;
-  isMission?: boolean;
-  title: string;
-  client: string;
-  role: string;
-  difficulty: ContractDifficulty;
-  commands: string[];
-  briefing: string;
-  mascotHint: string;
-  successMessage: string;
-  steps: ContractStep[];
-  vfsChecks: VfsCheck[];
-  customChecks?: CustomContractCheck[];
-  /** Cada entrada es un grupo de variantes aceptadas; todas deben tener exitCode === 0 */
-  historyChecks: string[][];
-}
-
-const SECRET_DB_SNIPPET = 'DB_PASS=Upta_2026_Segura!';
-
-export const CONTRACT_1: ContractDefinition = {
-  id: 'contrato-1', number: 1,
-  title: 'Organización de Archivos para un Cliente',
-  client: 'Estudio Contable Local',
-  role: 'Soporte Técnico Jr.',
-  difficulty: 'Básico',
-  commands: ['mkdir', 'mv', 'cp', 'ls'],
-  briefing: 'El cliente tiene sus documentos desordenados en su carpeta personal. Crea una carpeta llamada clientes_2026, mueve allí el archivo presupuesto.txt y genera una copia de respaldo llamada presupuesto_respaldo.txt.',
-  mascotHint: 'Crea primero la carpeta con mkdir, mueve el archivo original con mv y duplícalo dentro de la nueva carpeta con cp.',
-  successMessage: '¡Organización impecable! Carpeta clientes_2026 creada con el original y el respaldo.',
-  steps: [
-    { id: 'c1_s1', label: 'Crear carpeta', command: 'mkdir clientes_2026',
-      altCommands: ['mkdir -p clientes_2026', 'mkdir /home/estudiante/clientes_2026', 'mkdir -p /home/estudiante/clientes_2026'],
-      description: 'Crear la carpeta clientes_2026 en el home.' },
-    { id: 'c1_s2', label: 'Mover presupuesto.txt', command: 'mv presupuesto.txt clientes_2026/',
-      altCommands: ['mv presupuesto.txt clientes_2026', 'mv /home/estudiante/presupuesto.txt /home/estudiante/clientes_2026/', 'mv /home/estudiante/presupuesto.txt clientes_2026/'],
-      description: 'Mover presupuesto.txt dentro de clientes_2026/.' },
-    { id: 'c1_s3', label: 'Crear respaldo', command: 'cp clientes_2026/presupuesto.txt clientes_2026/presupuesto_respaldo.txt',
-      altCommands: ['cp clientes_2026/presupuesto.txt /home/estudiante/clientes_2026/presupuesto_respaldo.txt'],
-      description: 'Generar la copia presupuesto_respaldo.txt.' },
-    { id: 'c1_s4', label: 'Verificar contenido', command: 'ls -la clientes_2026',
-      altCommands: ['ls -la clientes_2026/', 'ls -l clientes_2026', 'ls clientes_2026'],
-      description: 'Listar el contenido de la carpeta para confirmar.' },
-  ],
-  vfsChecks: [
-    { type: 'exists', path: '/home/estudiante/clientes_2026/presupuesto.txt' },
-    { type: 'exists', path: '/home/estudiante/clientes_2026/presupuesto_respaldo.txt' },
-    { type: 'not_exists', path: '/home/estudiante/presupuesto.txt' },
-  ],
-  historyChecks: [],
-};
-
-export const CONTRACT_2: ContractDefinition = {
-  id: 'contrato-2', number: 2,
-  title: 'Recuperar la Contraseña de Acceso',
-  client: 'Agencia Digital',
-  role: 'Soporte Técnico Jr.',
-  difficulty: 'Básico',
-  commands: ['cd', 'ls', 'cat', 'cp'],
-  briefing: 'El administrador anterior dejó la clave de acceso del servidor en un archivo oculto dentro de «configuracion», pero no recuerda el nombre exacto. Encuéntralo, lee su contenido y guarda una copia visible en tu carpeta personal llamada clave_recuperada.txt.',
-  mascotHint: 'En Linux los archivos ocultos empiezan por un punto (.). Entra a la carpeta y usa ls -la para revelarlos.',
-  successMessage: '¡Clave recuperada! clave_recuperada.txt contiene el .secreto_db original.',
-  steps: [
-    { id: 'c2_s1', label: 'Entrar a configuracion', command: 'cd configuracion',
-      altCommands: ['cd /home/estudiante/configuracion', 'cd configuracion/', 'cd ~/configuracion'],
-      description: 'Navegar dentro de la carpeta configuracion.' },
-    { id: 'c2_s2', label: 'Listar ocultos', command: 'ls -la',
-      altCommands: ['ls -la .', 'ls -l', 'ls -a', 'ls -la /home/estudiante/configuracion'],
-      description: 'Revelar los archivos ocultos con -la.' },
-    { id: 'c2_s3', label: 'Leer el secreto', command: 'cat .secreto_db',
-      altCommands: ['cat /home/estudiante/configuracion/.secreto_db'],
-      description: 'Leer el contenido del archivo oculto.' },
-    { id: 'c2_s4', label: 'Copiar a clave_recuperada.txt', command: 'cp .secreto_db /home/estudiante/clave_recuperada.txt',
-      altCommands: ['cp /home/estudiante/configuracion/.secreto_db /home/estudiante/clave_recuperada.txt', 'cp ./.secreto_db ~/clave_recuperada.txt', 'cp configuracion/.secreto_db /home/estudiante/clave_recuperada.txt'],
-      description: 'Guardar una copia visible en el home.' },
-  ],
-  vfsChecks: [
-    { type: 'exists', path: '/home/estudiante/clave_recuperada.txt' },
-    { type: 'contains', path: '/home/estudiante/clave_recuperada.txt', expected: SECRET_DB_SNIPPET },
-  ],
-  historyChecks: [],
-};
-
-export const CONTRACT_3: ContractDefinition = {
-  id: 'contrato-3', number: 3,
-  title: 'Despliegue de una App Web en Producción',
-  client: 'Startup Tech',
-  role: 'Administrador de Sistemas Jr.',
-  difficulty: 'Intermedio',
-  commands: ['cd', 'chmod', './deploy.sh', 'grep'],
-  briefing: 'Te contrataron para poner en marcha el script de despliegue deploy.sh ubicado en /var/www/app. Actualmente falla por falta de permisos de ejecución. Además, debe verificarse con grep que el archivo .env contiene la línea APP_ENV=production.',
-  mascotHint: 'Usa chmod +x para darle permiso de ejecución al script, córrelo con ./deploy.sh y filtra .env con grep "APP_ENV=production".',
-  successMessage: '¡Despliegue verificado! deploy.sh tiene permiso de ejecución y se ejecutó con código 0.',
-  steps: [
-    { id: 'c3_s1', label: 'Ir a /var/www/app', command: 'cd /var/www/app',
-      altCommands: ['cd /var/www/app/'],
-      description: 'Ubicarse en el directorio de la aplicación.' },
-    { id: 'c3_s2', label: 'Dar permisos de ejecución', command: 'chmod +x deploy.sh',
-      altCommands: ['chmod u+x deploy.sh', 'chmod 755 deploy.sh', 'chmod 750 deploy.sh', 'chmod a+x deploy.sh', 'chmod 744 deploy.sh'],
-      description: 'Activar el bit de ejecución del script.' },
-    { id: 'c3_s3', label: 'Ejecutar deploy.sh', command: './deploy.sh',
-      altCommands: ['bash deploy.sh', 'sh deploy.sh', './deploy.sh '],
-      description: 'Correr el script y verificar la salida.' },
-    { id: 'c3_s4', label: 'Verificar .env', command: 'grep "APP_ENV=production" .env',
-      altCommands: ["grep 'APP_ENV=production' .env", 'grep APP_ENV=production .env', 'grep APP_ENV .env', 'grep -n APP_ENV=production .env', 'grep "APP_ENV" .env'],
-      description: 'Confirmar la línea APP_ENV=production.' },
-  ],
-  vfsChecks: [
-    { type: 'perms', path: '/var/www/app/deploy.sh', expected: '+x' },
-  ],
-  historyChecks: [
-    ['./deploy.sh', 'bash deploy.sh', 'sh deploy.sh'],
-  ],
-};
-
-export const CONTRACT_4: ContractDefinition = {
-  id: 'contrato-4', number: 4,
-  title: 'Auditoría de Fallos en Servidor de Correo',
-  client: 'Soporte Corporativo',
-  role: 'Administrador de Sistemas Jr.',
-  difficulty: 'Intermedio',
-  commands: ['grep', '>', 'wc'],
-  briefing: 'El servidor de correo presenta caídas intermitentes. Te pagaron por revisar /var/log/mail.log, extraer únicamente las líneas que contengan la palabra CRITICAL y guardarlas en un reporte llamado /home/estudiante/reporte_critico.txt.',
-  mascotHint: 'Combina grep con el operador de redirección > para guardar todas las coincidencias directamente en el archivo de reporte.',
-  successMessage: '¡Auditoría completa! reporte_critico.txt contiene exactamente las líneas CRITICAL.',
-  steps: [
-    { id: 'c4_s1', label: 'Extraer CRITICAL a reporte',
-      command: 'grep "CRITICAL" /var/log/mail.log > /home/estudiante/reporte_critico.txt',
-      altCommands: ["grep CRITICAL /var/log/mail.log > /home/estudiante/reporte_critico.txt", "grep 'CRITICAL' /var/log/mail.log > reporte_critico.txt", 'grep -i critical /var/log/mail.log > /home/estudiante/reporte_critico.txt'],
-      description: 'Filtrar y redirigir las líneas CRITICAL.' },
-    { id: 'c4_s2', label: 'Contar líneas del reporte', command: 'wc -l /home/estudiante/reporte_critico.txt',
-      altCommands: ['wc -l reporte_critico.txt', 'wc -l /home/estudiante/reporte_critico.txt'],
-      description: 'Verificar cuántas incidencias críticas hay.' },
-  ],
-  vfsChecks: [
-    { type: 'exists', path: '/home/estudiante/reporte_critico.txt' },
-  ],
-  customChecks: [
-    {
-      id: 'c4_content',
-      label: 'El reporte contiene exactamente las líneas CRITICAL de mail.log',
-      test: (vfs: VFSNode): boolean => {
-        const mail = findNode(vfs, '/var/log/mail.log');
-        const report = findNode(vfs, '/home/estudiante/reporte_critico.txt');
-        if (!mail || mail.type !== 'file' || !report || report.type !== 'file') return false;
-        const expected = (mail.content || '').split('\n').filter((l) => l.includes('CRITICAL'));
-        const actual = (report.content || '').split('\n').filter((l) => l.trim().length > 0);
-        if (expected.length === 0 || actual.length !== expected.length) return false;
-        return expected.every((line) => actual.includes(line));
-      },
-    },
-  ],
-  historyChecks: [],
-};
-
-export const CONTRACT_5: ContractDefinition = {
-  id: 'contrato-5', number: 5,
-  title: 'Fuga de Datos y Cierre de Accesos',
-  client: 'Departamento de Finanzas',
-  role: 'Especialista SysAdmin y Seguridad',
-  difficulty: 'Avanzado',
-  commands: ['chmod', 'tar'],
-  briefing: '¡Emergencia de seguridad! Alguien dejó el archivo confidencial nomina_2026.csv con permisos abiertos (777) en /srv/compartido. Restringe sus permisos para que solo el propietario pueda leerlo y escribirlo (600) y empaquétalo en nomina_segura.tar.gz.',
-  mascotHint: 'El permiso octal 600 equivale a rw-------. Luego usa tar -czvf para crear el paquete comprimido.',
-  successMessage: '¡Cierre total! nomina_2026.csv blindada en modo 600 y empaquetada en nomina_segura.tar.gz.',
-  steps: [
-    { id: 'c5_s1', label: 'Ir a /srv/compartido', command: 'cd /srv/compartido',
-      altCommands: ['cd /srv/compartido/'],
-      description: 'Ubicarse en el recurso compartido.' },
-    { id: 'c5_s2', label: 'Restringir a 600', command: 'chmod 600 nomina_2026.csv',
-      altCommands: ['chmod u=rw,go= nomina_2026.csv'],
-      description: 'Dejar solo lectura/escritura al propietario.' },
-    { id: 'c5_s3', label: 'Empaquetar seguro', command: 'tar -czvf nomina_segura.tar.gz nomina_2026.csv',
-      altCommands: ['tar -czf nomina_segura.tar.gz nomina_2026.csv', 'tar czvf nomina_segura.tar.gz nomina_2026.csv'],
-      description: 'Crear el paquete nomina_segura.tar.gz.' },
-  ],
-  vfsChecks: [
-    { type: 'perms', path: '/srv/compartido/nomina_2026.csv', expected: '600' },
-    { type: 'exists', path: '/srv/compartido/nomina_segura.tar.gz' },
-  ],
-  historyChecks: [],
-};
-
-export const CONTRACT_6: ContractDefinition = {
-  id: 'contrato-6', number: 6,
-  title: 'Diagnóstico de Caída de Base de Datos',
-  client: 'Plataforma E-Commerce',
-  role: 'Especialista SysAdmin y Seguridad',
-  difficulty: 'Avanzado',
-  commands: ['systemctl', 'ss', 'tail'],
-  briefing: 'El sistema de facturación no logra conectarse a MySQL. Verifica el estado del servicio mysql con systemctl status, comprueba si el puerto 3306 está escuchando conexiones y revisa las últimas 10 líneas de /var/log/mysql/error.log.',
-  mascotHint: 'Consulta el servicio con systemctl status mysql, los puertos abiertos con ss -tulnp y el final del registro con tail -n 10.',
-  successMessage: '¡Diagnóstico clínico! Servicio, puerto y log verificados con salida limpia.',
-  steps: [
-    { id: 'c6_s1', label: 'Estado de MySQL', command: 'systemctl status mysql',
-      altCommands: ['systemctl status mysql.service'],
-      description: 'Ver si el servicio está caído o activo.' },
-    { id: 'c6_s2', label: 'Puerto 3306', command: 'ss -tulnp',
-      altCommands: ['ss -tln', 'ss -tuln', 'ss -lntp', 'ss -ltnp', 'ss -tulpn'],
-      description: 'Comprobar qué puertos escuchan conexiones.' },
-    { id: 'c6_s3', label: 'Últimas líneas del error.log', command: 'tail -n 10 /var/log/mysql/error.log',
-      altCommands: ['tail -10 /var/log/mysql/error.log', 'tail -n 10 /var/log/mysql/error.log'],
-      description: 'Revisar los últimos errores registrados.' },
-  ],
-  vfsChecks: [],
-  historyChecks: [
-    ['systemctl status mysql', 'systemctl status mysql.service'],
-    ['ss -tulnp', 'ss -tuln', 'ss -tln', 'ss -lntp', 'ss -ltnp', 'ss -tulpn'],
-    ['tail -n 10 /var/log/mysql/error.log', 'tail -10 /var/log/mysql/error.log'],
-  ],
-};
-
-export const MISSION_INTEGRADORA: ContractDefinition = {
-  id: 'mision-integradora', number: 7, isMission: true,
-  title: 'Auditoría de Seguridad, Red y Salud del Servidor',
-  client: 'Consejo Directivo',
-  role: 'Especialista SysAdmin · Auditoría Técnica',
-  difficulty: 'Avanzado',
-  commands: ['mkdir', 'getent', 'ip', 'ss', 'ps', 'journalctl', 'tar'],
-  briefing: 'Deja lista la auditoría técnica del servidor antes del pase a producción: verifica permisos de acceso (grupo sudo vía getent), comprueba qué puertos escuchan (ip -br a y ss -tuln), captura los 5 procesos con mayor consumo de memoria (ps aux --sort=-%mem | head -n 6) y documenta los errores recientes del diario (journalctl -p err -n 15). Todo empaquetado en reporte_sysadmin.tar.gz.',
-  mascotHint: 'Trabaja dentro de /tmp/auditoria_sys: primero el grupo sudo en usuarios_sudo.txt, luego la red en red_estado.txt, después la memoria en top_memoria.txt y los errores en errores_sistema.txt. Empaqueta todo al final con tar.',
-  successMessage: '¡Auditoría de élite! reporte_sysadmin.tar.gz contiene los 4 informes verificados.',
-  steps: [
-    { id: 'mi_s1', label: 'Directorio + grupo sudo', command: 'mkdir -p /tmp/auditoria_sys && cd /tmp/auditoria_sys',
-      altCommands: ['mkdir -p /tmp/auditoria_sys'],
-      description: 'Crear /tmp/auditoria_sys y ubicarse en él.' },
-    { id: 'mi_s2', label: 'Miembros del grupo sudo', command: 'getent group sudo > usuarios_sudo.txt',
-      altCommands: ['getent group sudo > /tmp/auditoria_sys/usuarios_sudo.txt'],
-      description: 'Guardar la lista del grupo sudo.' },
-    { id: 'mi_s3', label: 'Estado de red', command: 'ip -br a > red_estado.txt && ss -tuln >> red_estado.txt',
-      altCommands: ['ip -br a >> red_estado.txt', '{ ip -br a; echo "--- PUERTOS ---"; ss -tuln; } > red_estado.txt'],
-      description: 'Registrar interfaces y puertos en escucha.' },
-    { id: 'mi_s4', label: 'Procesos por memoria', command: 'ps aux --sort=-%mem | head -n 6 > top_memoria.txt',
-      altCommands: ['ps aux --sort=-%mem | head -n 6 > /tmp/auditoria_sys/top_memoria.txt'],
-      description: 'Capturar el top de memoria RAM.' },
-    { id: 'mi_s5', label: 'Errores del diario', command: 'journalctl -p err -n 15 --no-pager > errores_sistema.txt',
-      altCommands: ['journalctl -p err -n 15 > errores_sistema.txt', 'dmesg -T | tail -n 15 > errores_sistema.txt'],
-      description: 'Guardar los últimos 15 errores del sistema.' },
-    { id: 'mi_s6', label: 'Empaquetar auditoría', command: 'tar -czvf reporte_sysadmin.tar.gz usuarios_sudo.txt red_estado.txt top_memoria.txt errores_sistema.txt',
-      altCommands: ['tar -czf reporte_sysadmin.tar.gz usuarios_sudo.txt red_estado.txt top_memoria.txt errores_sistema.txt'],
-      description: 'Empaquetar los 4 informes en un solo .tar.gz.' },
-  ],
-  vfsChecks: [
-    { type: 'exists', path: '/tmp/auditoria_sys' },
-    { type: 'exists', path: '/tmp/auditoria_sys/usuarios_sudo.txt' },
-    { type: 'contains', path: '/tmp/auditoria_sys/usuarios_sudo.txt', expected: 'sudo' },
-    { type: 'exists', path: '/tmp/auditoria_sys/red_estado.txt' },
-    { type: 'contains', path: '/tmp/auditoria_sys/red_estado.txt', expected: 'eth0' },
-    { type: 'exists', path: '/tmp/auditoria_sys/top_memoria.txt' },
-    { type: 'contains', path: '/tmp/auditoria_sys/top_memoria.txt', expected: '%MEM' },
-    { type: 'exists', path: '/tmp/auditoria_sys/errores_sistema.txt' },
-    { type: 'exists', path: '/tmp/auditoria_sys/reporte_sysadmin.tar.gz' },
-  ],
-  customChecks: [
-    {
-      id: 'mi_errores_no_vacios',
-      label: 'errores_sistema.txt contiene al menos un error del diario',
-      test: (vfs: VFSNode): boolean => {
-        const node = findNode(vfs, '/tmp/auditoria_sys/errores_sistema.txt');
-        if (!node || node.type !== 'file') return false;
-        return (node.content || '').split('\n').some((l) => l.trim().length > 0);
-      },
-    },
-  ],
-  historyChecks: [],
-};
-
-/** Todos los encargos del simulador (Contratos 1–6 + Misión Integradora) */
-export const ALL_PRACTICAS: ContractDefinition[] = [
-  CONTRACT_1, CONTRACT_2, CONTRACT_3, CONTRACT_4, CONTRACT_5, CONTRACT_6, MISSION_INTEGRADORA,
-];
-
-/** Normaliza un comando para comparación tolerante (espacios + minúsculas) */
-export function normalizeCommand(input: string): string {
-  return input.trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
-export interface ContractStepResult extends ContractStep {
-  done: boolean;
-}
-
-export interface ContractCheckResult {
-  label: string;
-  passed: boolean;
-}
-
-export interface ContractEvaluation {
-  def: ContractDefinition;
-  steps: ContractStepResult[];
-  checks: ContractCheckResult[];
-  /** true cuando TODAS las validaciones pasan → contrato completado */
-  completed: boolean;
-}
-
-function matchesCommand(executed: string, variants: string[]): boolean {
-  const norm = normalizeCommand(executed);
-  return variants.some((v) => normalizeCommand(v) === norm);
-}
-
-/**
- * Evalúa un contrato/misión contra el estado actual del VFS y la
- * bitácora de comandos (con códigos de salida reales del parser).
- */
-export function evaluateContract(
-  def: ContractDefinition,
-  vfs: VFSNode,
-  commandLog: CommandLogEntry[],
-): ContractEvaluation {
-  const steps: ContractStepResult[] = def.steps.map((step) => ({
-    ...step,
-    done: commandLog.some((entry) =>
-      entry.exitCode === 0 && matchesCommand(entry.command, [step.command, ...(step.altCommands || [])]),
-    ),
-  }));
-
-  const checks: ContractCheckResult[] = [];
-
-  for (const chk of def.vfsChecks) {
-    checks.push({
-      label: vfsCheckLabel(chk),
-      passed: validateVfsChecks(vfs, [chk]),
-    });
-  }
-  for (const custom of def.customChecks ?? []) {
-    let passed = false;
-    try {
-      passed = custom.test(vfs);
-    } catch {
-      passed = false;
-    }
-    checks.push({ label: custom.label, passed });
-  }
-  for (const variants of def.historyChecks) {
-    checks.push({
-      label: `Historial OK (exitCode 0): ${variants[0]}`,
-      passed: commandLog.some((entry) => entry.exitCode === 0 && matchesCommand(entry.command, variants)),
-    });
-  }
-
-  const completed = checks.every((c) => c.passed);
-  return { def, steps, checks, completed };
-}
-
-function vfsCheckLabel(chk: VfsCheck): string {
-  switch (chk.type) {
-    case 'exists': return `Existe ${chk.path}`;
-    case 'not_exists': return `No existe ${chk.path}`;
-    case 'perms': return `Permisos ${chk.expected ?? '?'} en ${chk.path}`;
-    case 'contains': return `${chk.path} contiene «${chk.expected ?? ''}»`;
-    case 'owner': return `Propietario ${chk.expected ?? ''} en ${chk.path}`;
-    case 'acl': return `ACL ${chk.expected ?? ''} en ${chk.path}`;
-    default: return chk.path;
-  }
-}
-
-/** Primer paso pendiente del contrato (para «Cargar Contrato» en el simulador) */
-export function firstPendingStep(evaluation: ContractEvaluation): ContractStep | null {
-  return evaluation.steps.find((s) => !s.done) ?? evaluation.steps[0] ?? null;
-}
-
-// ─── Persistencia local de contratos por estudiante ────
-
-export interface ContractProgress {
-  completedIds: string[];
-  completedAt: Record<string, string>;
-}
-
-function contractKey(email: string): string {
-  return `upta_contracts_v1_${email.trim().toLowerCase()}`;
-}
-
-export function loadContractProgress(email: string | null | undefined): ContractProgress {
-  const empty: ContractProgress = { completedIds: [], completedAt: {} };
-  if (!email) return empty;
-  try {
-    const raw = localStorage.getItem(contractKey(email));
-    if (!raw) return empty;
-    const parsed = JSON.parse(raw) as Partial<ContractProgress>;
-    const ids = Array.isArray(parsed.completedIds) ? parsed.completedIds.filter((i): i is string => typeof i === 'string') : [];
-    return { completedIds: ids, completedAt: parsed.completedAt && typeof parsed.completedAt === 'object' ? parsed.completedAt : {} };
-  } catch {
-    return empty;
-  }
-}
-
-export function saveContractProgress(email: string, progress: ContractProgress): void {
-  try {
-    localStorage.setItem(contractKey(email), JSON.stringify(progress));
-  } catch { /* ignore quota */ }
-}
-
-export function resetContractProgress(email: string): ContractProgress {
-  const fresh: ContractProgress = { completedIds: [], completedAt: {} };
-  saveContractProgress(email, fresh);
-  return fresh;
-}
-
-/** Marca contratos como completados; devuelve los recién completados */
-export function markContractsCompleted(
-  email: string,
-  evaluations: ContractEvaluation[],
-): { progress: ContractProgress; newlyCompleted: ContractDefinition[] } {
-  const current = loadContractProgress(email);
-  const newlyCompleted: ContractDefinition[] = [];
-  const completedSet = new Set(current.completedIds);
-  const completedAt = { ...current.completedAt };
-
-  for (const evaluation of evaluations) {
-    if (!evaluation.completed) continue;
-    if (completedSet.has(evaluation.def.id)) continue;
-    completedSet.add(evaluation.def.id);
-    completedAt[evaluation.def.id] = new Date().toISOString();
-    newlyCompleted.push(evaluation.def);
-  }
-
-  const progress: ContractProgress = { completedIds: [...completedSet], completedAt };
-  if (newlyCompleted.length > 0) saveContractProgress(email, progress);
-  return { progress, newlyCompleted };
-}
-
-export interface DifficultySummary {
-  total: number;
-  completed: number;
-  percent: number;
-}
-
-export interface ContractSummary {
-  total: number;
-  completed: number;
-  percent: number;
-  missionCompleted: boolean;
-  byDifficulty: Record<ContractDifficulty, DifficultySummary>;
-}
-
-export function summarizeContracts(progress: ContractProgress): ContractSummary {
-  const byDifficulty: Record<ContractDifficulty, DifficultySummary> = {
-    'Básico': { total: 0, completed: 0, percent: 0 },
-    'Intermedio': { total: 0, completed: 0, percent: 0 },
-    'Avanzado': { total: 0, completed: 0, percent: 0 },
-  };
-  let completed = 0;
-  for (const def of ALL_PRACTICAS) {
-    const bucket = byDifficulty[def.difficulty];
-    bucket.total += 1;
-    if (progress.completedIds.includes(def.id)) {
-      bucket.completed += 1;
-      completed += 1;
-    }
-  }
-  for (const key of Object.keys(byDifficulty) as ContractDifficulty[]) {
-    const b = byDifficulty[key];
-    b.percent = b.total === 0 ? 0 : Math.round((b.completed / b.total) * 100);
-  }
-  const total = ALL_PRACTICAS.length;
-  return {
-    total,
-    completed,
-    percent: total === 0 ? 0 : Math.round((completed / total) * 100),
-    missionCompleted: progress.completedIds.includes(MISSION_INTEGRADORA.id),
-    byDifficulty,
-  };
-}

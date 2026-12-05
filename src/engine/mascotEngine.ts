@@ -77,34 +77,16 @@ export const ARCHETYPES: Record<MascotSpecies, MascotArchetype> = {
     name: 'Tux', role: 'El Técnico', tagline: 'Riguroso en sintaxis POSIX',
     prop: 'tablet', accentColor: '#38bdf8',
     voice: {
-      greet: [
-        'Diagnóstico iniciado. Revisemos la jerarquía del sistema paso a paso.',
-        'Sistema estable. Recuerda: cada flag altera el comportamiento del comando.',
-      ],
-      success: [
-        'Sintaxis correcta. El comando se ejecutó conforme al estándar POSIX.',
-        'Validado. Los parámetros fueron interpretados sin ambigüedad.',
-      ],
-      error: [
-        'Error de sintaxis detectado. Verifica el orden de los argumentos.',
-        'El parser rechazó la entrada. Revisa las rutas y los flags.',
-      ],
-      hint: [
-        'Analiza la estructura: comando → flags → ruta.',
-        'Consulta la jerarquía FHS antes de navegar a ciegas.',
-      ],
-      danger: [
-        '⚠️ Operación destructiva interceptada. Entorno protegido activo.',
-        '⚠️ Ese comando borraría el sistema. Aquí es seguro, pero en producción NO.',
-      ],
-      pipe: [
-        'Flujo redirigido. La salida estándar ahora alimenta al siguiente proceso.',
-        'Tubería establecida: stdout → stdin. Encadenamiento correcto.',
-      ],
-      tab: ['Usa TAB para autocompletar. Reduce errores de tipeo en un 90%.'],
-      history: ['Historial recuperado. Reutilizar comandos es buena práctica.'],
-      vfs: ['Sistema de archivos modificado. Verifica el árbol a la derecha.'],
-      proud: ['Identidad confirmada. Credencial validada en el sistema.'],
+      greet: ['Sistema estable. Cada flag altera el resultado.', 'Diagnóstico listo. Paso a paso.'],
+      success: ['Sintaxis POSIX correcta.', 'Validado. Parámetros correctos.'],
+      error: ['Sintaxis inválida. Revisa los argumentos.', 'Parser rechazado. Revisa rutas y flags.'],
+      hint: ['Estructura: comando → flags → ruta.', 'FHS primero; luego navegas.'],
+      danger: ['⚠️ Destructivo interceptado. Aquí es seguro.', '⚠️ En producción eso borra el sistema.'],
+      pipe: ['stdout → stdin encadenado.', 'Tubería establecida correctamente.'],
+      tab: ['TAB completa. Menos errores.'],
+      history: ['↑↓ reusa tus comandos.'],
+      vfs: ['Árbol modificado. Mira el panel.'],
+      proud: ['Identidad verificada.'],
     },
   },
 
@@ -113,35 +95,16 @@ export const ARCHETYPES: Record<MascotSpecies, MascotArchetype> = {
     name: 'Vulpix', role: 'El Entusiasta', tagline: 'Celebra cada logro contigo',
     prop: 'tail', accentColor: '#fb923c',
     voice: {
-      greet: [
-        '¡Vamos con todo! Cada comando que escribes te hace más fuerte. 🔥',
-        '¡Hoy dominamos la terminal! ¿Listo para la siguiente misión?',
-      ],
-      success: [
-        '¡ESO ES! 🎉 ¡Lo clavaste a la primera!',
-        '¡Increíble! Vas volando por estos niveles. ⚡',
-        '¡BOOM! Otro objetivo conquistado. ¡Sigue así!',
-      ],
-      error: [
-        '¡Tranqui! Todos fallamos al principio. Vuelve a intentarlo. 💪',
-        'Casi casi… un pequeño ajuste y lo logras. ¡No te rindas!',
-      ],
-      hint: [
-        '¡Tú puedes! Mira la pista y dale otra vez.',
-        'Pssst… te doy una ayudita para que sigas avanzando.',
-      ],
-      danger: [
-        '¡WOOOA! 😱 ¡Casi borras todo! Menos mal que estamos en el laboratorio.',
-        '¡Frena! Ese comando es peligrosísimo fuera de aquí.',
-      ],
-      pipe: [
-        '¡Mira esa tubería! Conectaste comandos como un pro. 🚀',
-        '¡Combo de comandos! Eso sí es nivel avanzado.',
-      ],
-      tab: ['¡Dale al TAB! Te ahorra un montón de tecleo. ⌨️'],
-      history: ['¡Rebobinando! Las flechas ↑↓ son tus mejores amigas.'],
-      vfs: ['¡Mira el panel! Tu archivo ya apareció allá. ✨'],
-      proud: ['¡Ese eres TÚ! Orgulloso de tenerte en el equipo. 🏅'],
+      greet: ['¡Vamos! Una orden a la vez.', '¡Hoy dominamos la terminal!'],
+      success: ['¡Lo lograste! 🎉', '¡Boom! Objetivo caído. ⚡'],
+      error: ['¡Fallaste! Un ajuste y listo.', '¡Tranqui! Corrige y reintenta.'],
+      hint: ['Mira la pista y reintenta.'],
+      danger: ['¡WOOOA! 😱 ¡Fuera de aquí eso borra todo!'],
+      pipe: ['¡Tubería pro! 🚀', '¡Combo de comandos!'],
+      tab: ['¡TAB te ahorra tecleo! ⌨️'],
+      history: ['↑↓ recupera comandos.'],
+      vfs: ['¡El panel ya lo muestra! ✨'],
+      proud: ['¡Ese eres tú! 🏅'],
     },
   },
 
@@ -150,34 +113,16 @@ export const ARCHETYPES: Record<MascotSpecies, MascotArchetype> = {
     name: 'Athena', role: 'La Sabia', tagline: 'Teoría de sistemas y trivia GNU',
     prop: 'book', accentColor: '#fbbf24',
     voice: {
-      greet: [
-        'Bienvenido. ¿Sabías que Unix nació en 1969 en los Laboratorios Bell?',
-        'La terminal es el interfaz más antiguo y potente. Estudiémosla con calma.',
-      ],
-      success: [
-        'Excelente ejecución. Ese comando existe prácticamente sin cambios desde 1971.',
-        'Correcto. Has aplicado un principio fundamental de la filosofía Unix.',
-      ],
-      error: [
-        'El intérprete no reconoció la instrucción. Consultemos el manual.',
-        'Sintaxis inválida. Recuerda: Linux distingue mayúsculas de minúsculas.',
-      ],
-      hint: [
-        'Si estuvieras en una terminal real, "man comando" te daría la respuesta.',
-        'Un consejo académico: comprende el porqué antes del cómo.',
-      ],
-      danger: [
-        '⚠️ "rm -rf /" es el comando más temido de la historia de Unix. Jamás lo ejecutes en producción.',
-        '⚠️ Has invocado una operación irreversible. Afortunadamente, estamos en un entorno aislado.',
-      ],
-      pipe: [
-        'La tubería "|" fue inventada por Douglas McIlroy en 1973. Acabas de usar historia viva.',
-        'Redirección aplicada. "Haz una cosa y hazla bien" — filosofía Unix.',
-      ],
-      tab: ['El autocompletado con TAB llegó con bash en 1989. Úsalo sabiamente.'],
-      history: ['El historial de comandos se almacena en ~/.bash_history. Fascinante, ¿no?'],
-      vfs: ['El árbol de directorios sigue el estándar FHS. Observa su estructura.'],
-      proud: ['"whoami" responde consultando /etc/passwd. Tu identidad está registrada.'],
+      greet: ['Unix nació en 1969. Piensa primero.', 'La terminal es la interfaz más potente.'],
+      success: ['Correcto. Casi inmutable desde 1971.'],
+      error: ['Instrucción no reconocida.', 'Linux distingue mayúsculas y minúsculas.'],
+      hint: ['"man comando" da la respuesta.', 'Primero el porqué, luego el cómo.'],
+      danger: ['⚠️ "rm -rf /" es el comando más temido.'],
+      pipe: ['McIlroy inventó "|" en 1973.', '"Una cosa, bien hecha" — Unix.'],
+      tab: ['TAB nació con bash (1989). Úsalo.'],
+      history: ['~/.bash_history guarda los comandos.'],
+      vfs: ['El FHS ordena el árbol. Obsérvalo.'],
+      proud: ['/etc/passwd validó tu identidad.'],
     },
   },
 
@@ -186,34 +131,16 @@ export const ARCHETYPES: Record<MascotSpecies, MascotArchetype> = {
     name: 'Ignis', role: 'El Detective', tagline: 'Resuelve acertijos de depuración',
     prop: 'wings', accentColor: '#34d399',
     voice: {
-      greet: [
-        'Caso abierto. Investiguemos este sistema pista por pista. 🔍',
-        'Todo sistema esconde secretos. Vamos a descubrirlos juntos.',
-      ],
-      success: [
-        'Pista resuelta. El caso avanza en la dirección correcta. 🧩',
-        'Deducción acertada. Un misterio menos en el expediente.',
-      ],
-      error: [
-        'Callejón sin salida. Revisemos las evidencias de nuevo.',
-        'La pista no encajó. Un buen detective reconsidera su hipótesis.',
-      ],
-      hint: [
-        'Observa con atención: la respuesta está en los detalles del comando.',
-        'Sigue el rastro. ¿Qué ruta estás usando realmente?',
-      ],
-      danger: [
-        '🔥 ¡Alerta roja! Intentaste destruir la escena del crimen completa.',
-        '🔥 Operación letal interceptada. El entorno blindado te salvó.',
-      ],
-      pipe: [
-        'Conectaste las evidencias en cadena. Deducción encadenada perfecta.',
-        'El flujo de datos revela el patrón. Buen trabajo investigativo.',
-      ],
-      tab: ['Pista: la tecla TAB revela nombres ocultos sin adivinar.'],
-      history: ['Revisando el expediente de comandos anteriores…'],
-      vfs: ['Nueva evidencia registrada en el árbol de archivos.'],
-      proud: ['Identidad verificada. Credencial de investigador confirmada.'],
+      greet: ['Caso abierto. Pista a pista. 🔍', 'Todo sistema esconde secretos.'],
+      success: ['Pista resuelta. 🧩', 'Deducción correcta.'],
+      error: ['Callejón sin salida. Revisa las evidencias.'],
+      hint: ['La respuesta está en los detalles.', '¿Qué ruta usas realmente?'],
+      danger: ['🔥 ¡Alerta! Escena del crimen casi destruida.'],
+      pipe: ['Evidencias encadenadas. Deducción perfecta.'],
+      tab: ['TAB revela nombres sin adivinar.'],
+      history: ['Revisando el expediente…'],
+      vfs: ['Nueva evidencia en el panel.'],
+      proud: ['Credencial de investigador confirmada.'],
     },
   },
 };
@@ -282,6 +209,21 @@ export function isWhoami(cmd: string): boolean {
   return /^\s*whoami\s*$/.test(cmd);
 }
 
+
+/** Recorta textos para que la mascota no hable de más */
+function shortLine(text: string | undefined, max = 84): string {
+  if (!text) return '';
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const stop = Math.max(
+    cut.lastIndexOf('. '), cut.lastIndexOf('·'), cut.lastIndexOf('—'),
+    cut.lastIndexOf(','), cut.lastIndexOf(';'),
+  );
+  if (stop > 30) return cut.slice(0, stop).replace(/[,.;:·—\s]+$/, '') + '.';
+  return cut.trimEnd() + '…';
+}
+
 // ─── Fábrica de estados contextuales ──────────────────
 
 function pick(arr: string[]): string {
@@ -313,7 +255,7 @@ export function reactToCommand(ctx: ReactionContext): MascotState {
   if (ctx.stepCompleted) {
     return {
       pose: 'celebrate', hud: 'success',
-      message: ctx.successMessage ?? pick(v.success),
+      message: ctx.successMessage ? shortLine(ctx.successMessage, 70) : pick(v.success),
       pointAt: 'missions',
       fx: ctx.species === 'zorro' ? 'confetti' : 'sparks',
       ttl: 5500,
@@ -324,7 +266,7 @@ export function reactToCommand(ctx: ReactionContext): MascotState {
   if (ctx.failed) {
     return {
       pose: 'analyze', hud: 'warning',
-      message: ctx.hintMessage ?? pick(v.error),
+      message: ctx.hintMessage ? shortLine(ctx.hintMessage, 70) : pick(v.error),
       pointAt: 'terminal', fx: 'none', ttl: 6000,
     };
   }
@@ -360,7 +302,7 @@ export function reactToCommand(ctx: ReactionContext): MascotState {
 export function restState(species: MascotSpecies, conceptMsg?: string): MascotState {
   return {
     pose: 'idle', hud: 'scan',
-    message: conceptMsg ?? pick(ARCHETYPES[species].voice.greet),
+    message: conceptMsg ? shortLine(conceptMsg) : pick(ARCHETYPES[species].voice.greet),
     pointAt: null, fx: 'none', ttl: 0,
   };
 }
@@ -369,7 +311,7 @@ export function restState(species: MascotSpecies, conceptMsg?: string): MascotSt
 export function idleHintState(species: MascotSpecies, hint?: string): MascotState {
   return {
     pose: 'analyze', hud: 'loading',
-    message: hint ?? pick(ARCHETYPES[species].voice.hint),
+    message: hint ? shortLine(hint, 110) : pick(ARCHETYPES[species].voice.hint),
     pointAt: 'terminal', fx: 'none', ttl: 8000,
   };
 }

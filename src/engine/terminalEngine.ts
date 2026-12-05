@@ -3240,7 +3240,14 @@ function execAdvancedCommand(args: string[], ctx: ExecCtx): StageResult | null {
         ],
       };
     case 'last': {
-      const target = rest.find((a) => !a.startsWith('-'));
+      const nIdx = rest.findIndex((a) => a === '-n');
+      const numFlag = rest.find((a) => /^-\d+$/.test(a));
+      const limit = nIdx >= 0
+        ? parseInt(rest[nIdx + 1] || '10', 10)
+        : (numFlag ? parseInt(numFlag.slice(1), 10) : 10);
+      const consumed = new Set<number>();
+      if (nIdx >= 0) { consumed.add(nIdx); consumed.add(nIdx + 1); }
+      const target = rest.find((a, i) => !a.startsWith('-') && !consumed.has(i));
       const rows = [
         'estudiante pts/0        192.168.1.50     Thu Dec  4 09:30   still logged in',
         'estudiante pts/1        192.168.1.50     Thu Dec  4 10:05   still logged in',
@@ -3250,8 +3257,6 @@ function execAdvancedCommand(args: string[], ctx: ExecCtx): StageResult | null {
         'root     pts/3          10.0.0.1         Mon Dec  1 22:13 - 22:31  (00:18)',
         'reboot   system boot    5.15.0-lab       Fri Nov 28 08:00   (6+00:42)',
       ];
-      const nIdx = rest.findIndex((a) => a === '-n');
-      const limit = nIdx >= 0 ? parseInt(rest[nIdx + 1] || '10', 10) : (rest.includes('-10') ? 10 : rows.length);
       const filtered = target ? rows.filter((r) => r.startsWith(target)) : rows;
       return { lines: filtered.slice(0, limit).map((l) => out(l)) };
     }
