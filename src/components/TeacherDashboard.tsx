@@ -8,7 +8,7 @@ import {
   RegisteredUser, getStudentsByTeacher, getCommandLog, getSessions,
   sendMessage, getThread, Message, TRAYECTO_META,
 } from '../engine/authEngine';
-import { MissionLevel, createDefaultLevels, calculateProgress } from '../engine/progressEngine';
+import { MissionLevel, createDefaultLevels, calculateProgress, mergeWithDefaultLevels } from '../engine/progressEngine';
 import { playSound } from '../utils/soundSynth';
 import Mascot from './Mascot';
 import MascotHud from './MascotHud';
@@ -32,7 +32,7 @@ function loadStudentLevels(email: string): MissionLevel[] {
     if (!raw) return createDefaultLevels();
     const p = JSON.parse(raw);
     if (Array.isArray(p.levels) && p.levels.length && typeof p.levels[0].trayectoId === 'number') {
-      return p.levels;
+      return mergeWithDefaultLevels(p.levels);
     }
   } catch { /* ignore */ }
   return createDefaultLevels();

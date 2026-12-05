@@ -18,9 +18,7 @@ import {
 } from '../engine/terminalEngine';
 import {
   MissionLevel, MissionStep, checkStepCompletion, calculateProgress,
-  ContractDefinition,
 } from '../engine/progressEngine';
-import ContractsPanel from './ContractsPanel';
 import CensoPanel from './CensoPanel';
 import { VFSNode, findNode } from '../engine/vfs';
 import { logCommand, updateCurrentSession } from '../engine/authEngine';
@@ -92,7 +90,7 @@ export default function SimulatorView({
     () => machineCache?.prompt ?? getPrompt('/home/estudiante'),
   );
   const [histIdx, setHistIdx] = useState(-1);
-  const [railTab, setRailTab] = useState<'mision' | 'censo' | 'contratos'>('mision');
+  const [railTab, setRailTab] = useState<'mision' | 'censo'>('mision');
   const [vfsTree, setVfsTree] = useState<string[]>([]);
   const [mascot, setMascot] = useState<MascotState>(IDLE_STATE);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -308,20 +306,6 @@ export default function SimulatorView({
     setTimeout(() => inputRef.current?.focus(), 60);
   }, []);
 
-  // ─── Celebración automática al cumplir un contrato ──
-  const handleContractCompleted = useCallback((def: ContractDefinition) => {
-    playSound('success');
-    applyMascot(
-      {
-        pose: 'celebrate', hud: 'success', pointAt: null, fx: 'sparks', ttl: 8000,
-        message: def.isMission
-          ? `🏆 ¡Misión Integradora cumplida! ${def.successMessage}`
-          : `🏆 ¡Contrato #${def.number} cumplido! ${def.successMessage}`,
-      },
-      restState(mascotSpecies),
-    );
-  }, [applyMascot, mascotSpecies]);
-
   // ─── Teclado ────────────────────────────────────────
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') { e.preventDefault(); runCommand(); return; }
@@ -452,11 +436,10 @@ export default function SimulatorView({
 
               {/* IZQUIERDA: Misiones / Censo / Contratos */}
               <div className="w-60 lg:w-72 shrink-0 bg-[#0e111a] border-r border-[#1f2430] flex flex-col">
-                <div className="p-2 border-b border-[#1f2430] grid grid-cols-3 gap-1">
+                <div className="p-2 border-b border-[#1f2430] grid grid-cols-2 gap-1">
                   {([
                     { id: 'mision' as const, label: '🎯 Misión' },
                     { id: 'censo' as const, label: '📚 Censo' },
-                    { id: 'contratos' as const, label: '📜 Contratos' },
                   ]).map((t) => (
                     <button
                       key={t.id}
@@ -541,17 +524,6 @@ export default function SimulatorView({
                 {railTab === 'censo' && (
                   <div className="flex-1 min-h-0">
                     <CensoPanel onInsertCommand={insertFromPanel} />
-                  </div>
-                )}
-                {railTab === 'contratos' && (
-                  <div className="flex-1 min-h-0">
-                    <ContractsPanel
-                      vfs={termState.vfs}
-                      commandLog={termState.commandLog}
-                      studentEmail={studentEmail}
-                      onInsertCommand={insertFromPanel}
-                      onContractCompleted={handleContractCompleted}
-                    />
                   </div>
                 )}
               </div>

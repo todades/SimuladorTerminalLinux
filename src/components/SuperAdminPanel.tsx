@@ -14,7 +14,7 @@ import {
   previewDeletion, toggleTeacherCascade, DeletionImpact, adminUpdateUser,
   syncStudentsFromApi,
 } from '../engine/authEngine';
-import { createDefaultLevels, calculateProgress, MissionLevel } from '../engine/progressEngine';
+import { createDefaultLevels, calculateProgress, mergeWithDefaultLevels, MissionLevel } from '../engine/progressEngine';
 import { api, ApiSection } from '../services/api';
 import { playSound } from '../utils/soundSynth';
 
@@ -35,7 +35,7 @@ function loadLevels(email: string): MissionLevel[] {
     if (raw) {
       const p = JSON.parse(raw);
       if (Array.isArray(p.levels) && p.levels.length && typeof p.levels[0].trayectoId === 'number') {
-        return p.levels;
+        return mergeWithDefaultLevels(p.levels);
       }
     }
   } catch { /* ignore */ }
