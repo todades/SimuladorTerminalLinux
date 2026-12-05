@@ -17,7 +17,7 @@ import InboxView from './components/InboxView';
 import CommandSearch from './components/CommandSearch';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
-import { MissionLevel, createDefaultLevels, calculateProgress } from './engine/progressEngine';
+import { MissionLevel, createDefaultLevels, calculateProgress, mergeWithDefaultLevels } from './engine/progressEngine';
 import { api } from './services/api';
 import { initAudio, playSound } from './utils/soundSynth';
 import {
@@ -106,7 +106,7 @@ function AppShell() {
         const p = JSON.parse(prog);
         const valid = Array.isArray(p.levels) && p.levels.length > 0
           && typeof p.levels[0].trayectoId === 'number';
-        localLevels = valid ? p.levels : createDefaultLevels();
+        localLevels = valid ? mergeWithDefaultLevels(p.levels) : createDefaultLevels();
         localCommands = typeof p.totalCommands === 'number' ? p.totalCommands : 0;
         localSessions = typeof p.sessions === 'number' ? p.sessions : 0;
       }
