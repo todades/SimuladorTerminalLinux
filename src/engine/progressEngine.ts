@@ -1,9 +1,9 @@
 // ============================================================
-// 📊 PROGRESS ENGINE — 4 Trayectos × 3 Niveles + Tareas Prácticas
+// 📊 PROGRESS ENGINE — Básico → Intermedio → Avanzado + Tareas Prácticas
 // Motor de misiones gamificado con feedback de mascota
 // ============================================================
 
-export type TrayectoId = 1 | 2 | 3 | 4;
+export type TrayectoId = 1 | 2 | 3;
 
 export interface MissionStep {
   id: string;
@@ -47,9 +47,9 @@ export interface UserProgress {
 
 const API_BASE = '/api/progress';
 
-// ─── TRAYECTO I: Fundamentos, Navegación, Gestión de Archivos y Permisos ──
+// ─── FASE BÁSICO · Niveles 1–4 · Fundamentos, Navegación y Permisos ───
 
-function trayecto1(): MissionLevel[] {
+function faseBasico(): MissionLevel[] {
   return [
     {
       id: 1, trayectoId: 1,
@@ -172,22 +172,15 @@ function trayecto1(): MissionLevel[] {
           id: 't1_l3_s3', command: 'whoami', required: true, completed: false,
           description: 'Confirmar el nombre del usuario activo para firmar la entrega.',
           hint: 'Escribe "whoami" para verificar tu usuario.',
-          mascotRest: '¡Felicidades! Has completado el Trayecto I. Tu usuario está autenticado y registrado.',
+          mascotRest: 'Básico completado. Tu acceso quedó verificado y registrado.',
           mascotTip: '¿Quieres saber quién eres? "whoami" muestra tu nombre de usuario.',
-          mascotSuccess: '🏆 ¡Trayecto I completado! Tu identidad está verificada. ¡Excelente trabajo, administrador!',
+          mascotSuccess: '🏆 ¡Básico completado! Identidad verificada. Más filtros te esperan.',
           expectedOutput: 'estudiante',
         },
       ],
     },
-  ];
-}
-
-// ─── TRAYECTO II: Administración de Texto, Filtros, Tuberías y Empaquetado ──
-
-function trayecto2(): MissionLevel[] {
-  return [
     {
-      id: 4, trayectoId: 2,
+      id: 4, trayectoId: 1,
       name: 'Nivel 4: Filtrado y Búsqueda de Eventos en Registros',
       description: 'Busca y filtra información en logs del sistema.',
       unlocked: false, completed: false,
@@ -219,11 +212,18 @@ function trayecto2(): MissionLevel[] {
           hint: 'Usa "find /home -name "*.conf"" para buscar archivos.',
           mascotRest: '"find" rastrea recursivamente carpetas buscando patrones con comodines como "*.conf".',
           mascotTip: '¿Buscas archivos por nombre? "find ruta -name patrón" los encuentra.',
-          mascotSuccess: '¡Archivos encontrados! "find" es el buscador más potente de Linux.',
+          mascotSuccess: '🏆 ¡Básico superado! TAREA PRÁCTICA BÁSICO desbloqueada.',
           expectedOutput: '.conf',
         },
       ],
     },
+  ];
+}
+
+// ─── FASE INTERMEDIO · Niveles 5–8 · Filtros, Tuberías, Empaquetado, Procesos y Usuarios ───
+
+function faseIntermedio(): MissionLevel[] {
+  return [
     {
       id: 5, trayectoId: 2,
       name: 'Nivel 5: Tuberías (Pipes) y Redirección de Flujos',
@@ -293,20 +293,13 @@ function trayecto2(): MissionLevel[] {
           hint: 'Usa "ls -lh /tmp/respaldos" para ver tamaños legibles.',
           mascotRest: 'La bandera "-h" convierte los bytes a KB, MB o GB para fácil lectura.',
           mascotTip: '¿Tamaño legible? "ls -lh" muestra KB/MB en vez de bytes.',
-          mascotSuccess: '🏆 ¡Trayecto II completado! Dominas filtros, pipes y compresión.',
+          mascotSuccess: '¡Compresión lista! Los logs quedaron archivados.',
           expectedOutput: 'K',
         },
       ],
     },
-  ];
-}
-
-// ─── TRAYECTO III: Control de Procesos, Usuarios, Permisos de Grupo y Red ──
-
-function trayecto3(): MissionLevel[] {
-  return [
     {
-      id: 7, trayectoId: 3,
+      id: 7, trayectoId: 2,
       name: 'Nivel 7: Auditoría de Recursos y Gestión de Procesos',
       description: 'Lista, filtra y finaliza procesos del sistema.',
       unlocked: false, completed: false,
@@ -342,7 +335,7 @@ function trayecto3(): MissionLevel[] {
       ],
     },
     {
-      id: 8, trayectoId: 3,
+      id: 8, trayectoId: 2,
       name: 'Nivel 8: Aprovisionamiento de Usuarios y Permisos de Grupo',
       description: 'Crea usuarios, cambia propietarios y ajusta permisos de grupo.',
       unlocked: false, completed: false,
@@ -372,11 +365,18 @@ function trayecto3(): MissionLevel[] {
           hint: 'Usa "chmod 770 /home/estudiante/documentos".',
           mascotRest: 'El código 770 otorga control al dueño y al grupo, garantizando privacidad frente a otros.',
           mascotTip: '¿Privacidad total? "chmod 770" da acceso solo a dueño y grupo.',
-          mascotSuccess: '¡Permisos 770! Solo dueño y grupo acceden. drwxrwx---.',
+          mascotSuccess: '🏆 ¡Intermedio superado! TAREA PRÁCTICA INTERMEDIO desbloqueada.',
           expectedOutput: '',
         },
       ],
     },
+  ];
+}
+
+// ─── FASE AVANZADO · Niveles 9–12 · Red, Systemd, Scripts y Seguridad ───
+
+function faseAvanzado(): MissionLevel[] {
+  return [
     {
       id: 9, trayectoId: 3,
       name: 'Nivel 9: Diagnóstico de Red e Inspección de Sockets',
@@ -409,20 +409,13 @@ function trayecto3(): MissionLevel[] {
           hint: 'Usa "ss -tuln" para ver puertos.',
           mascotRest: '"-tuln" (TCP, UDP, Listening, Numeric). ¡Excelente! Has dominado las redes.',
           mascotTip: '¿Puertos abiertos? "ss -tuln" lista los sockets en escucha.',
-          mascotSuccess: '🏆 ¡Trayecto III completado! Dominas procesos, usuarios y redes.',
+          mascotSuccess: 'Sockets dominados. Ahora tocan servicios y automatización.',
           expectedOutput: 'LISTEN',
         },
       ],
     },
-  ];
-}
-
-// ─── TRAYECTO IV: Automatización, Systemd y Seguridad ──
-
-function trayecto4(): MissionLevel[] {
-  return [
     {
-      id: 10, trayectoId: 4,
+      id: 10, trayectoId: 3,
       name: 'Nivel 10: Gestión de Servicios del Sistema con Systemd',
       description: 'Administra servicios con systemctl.',
       unlocked: false, completed: false,
@@ -457,7 +450,7 @@ function trayecto4(): MissionLevel[] {
       ],
     },
     {
-      id: 11, trayectoId: 4,
+      id: 11, trayectoId: 3,
       name: 'Nivel 11: Creación, Permisos y Ejecución de Shell Scripts',
       description: 'Crea y ejecuta un script Bash automatizado.',
       unlocked: false, completed: false,
@@ -501,7 +494,7 @@ function trayecto4(): MissionLevel[] {
       ],
     },
     {
-      id: 12, trayectoId: 4,
+      id: 12, trayectoId: 3,
       name: 'Nivel 12: Auditoría Forense de Seguridad y Purga del Sistema',
       description: 'Analiza intrusiones y purga amenazas.',
       unlocked: false, completed: false,
@@ -530,9 +523,9 @@ function trayecto4(): MissionLevel[] {
           id: 't4_l3_s3', command: 'history', required: true, completed: false,
           description: 'Extraer el historial de comandos ejecutados.',
           hint: 'Escribe "history" para ver el historial.',
-          mascotRest: '¡Excelente trabajo Administrador! Has completado con éxito el Trayecto IV de la UPTA.',
+          mascotRest: 'Ruta completa de Fundamentos a Seguridad. Todo bajo control.',
           mascotTip: '¿Registro de acciones? "history" lista todos tus comandos.',
-          mascotSuccess: '🏆 ¡Trayecto IV completado! Has alcanzado el nivel de Administrador Senior.',
+          mascotSuccess: '🏆 ¡Avanzado superado! TAREA FINAL desbloqueada. Eres Administrador Senior.',
           expectedOutput: '',
         },
       ],
@@ -540,185 +533,318 @@ function trayecto4(): MissionLevel[] {
   ];
 }
 
-// ─── Composición de todos los trayectos ──────────────────
+// ─── Composición de las fases ─────────────────────────────
 
 export function createDefaultTrayectos(): Trayecto[] {
+  const all = [...faseBasico(), ...faseIntermedio(), ...faseAvanzado()];
+  const pick = (ids: number[]) => all.filter((l) => ids.includes(l.id));
   return [
     {
-      id: 1, title: 'Fundamentos, Navegación y Permisos', color: '#3B82F6', icon: '🔵',
-      levels: trayecto1(),
+      id: 1, title: 'Básico · Fundamentos y Permisos', color: '#3B82F6', icon: '🔵',
+      levels: pick([1, 2, 3, 4]),
     },
     {
-      id: 2, title: 'Filtros, Tuberías y Empaquetado', color: '#22C55E', icon: '🟢',
-      levels: trayecto2(),
+      id: 2, title: 'Intermedio · Filtros, Tuberías y Procesos', color: '#22C55E', icon: '🟢',
+      levels: pick([5, 6, 7, 8]),
     },
     {
-      id: 3, title: 'Procesos, Usuarios y Redes', color: '#EAB308', icon: '🟡',
-      levels: trayecto3(),
-    },
-    {
-      id: 4, title: 'Systemd, Scripting y Seguridad', color: '#EF4444', icon: '🔴',
-      levels: trayecto4(),
+      id: 3, title: 'Avanzado · Red, Systemd y Seguridad', color: '#EF4444', icon: '🔴',
+      levels: pick([9, 10, 11, 12]),
     },
   ];
 }
 
 // ═══════════════════════════════════════════════════════════
-// 🚨 TAREAS PRÁCTICAS DE CAMPO (casos reales tipo "hago esto en producción")
-// Se desbloquean como hitos globales:
-//   · TAREA 1 (id 101): al completar los niveles 1–5
-//   · TAREA 2 (id 102): al completar los niveles 6–12
+// 🚨 TAREAS PRÁCTICAS DE CAMPO — UNA POR FASE
+// Casos reales que el estudiante resuelve con lo aprendido en
+// cada fase. Al terminar, la app devuelve al estudiante a las
+// misiones normales en el siguiente nivel.
+//   · TAREA 101 · Básico   (id 101): al completar Niveles 1–4
+//   · TAREA 102 · Intermedio (id 102): al completar Niveles 5–8
+//   · TAREA 103 · Avanzado (id 103): al completar Niveles 9–12
 // ═══════════════════════════════════════════════════════════
+
+export interface PracticeScenario {
+  host: string;
+  title: string;
+  badge: string;
+}
+
+export const PRACTICE_SCENARIOS: Record<number, PracticeScenario> = {
+  101: { host: 'techandes', title: 'TechAndes · SRV-01', badge: 'CASO REAL · TECHANDES · PRODUCCIÓN' },
+  102: { host: 'fortiguard', title: 'FortiGuard SOC · NOC-2', badge: 'CASO REAL · FORTIGUARD SOC · GUARDIA NOCTURNA' },
+  103: { host: 'fortweb',   title: 'FortiGuard · SRV-WEB-01', badge: 'CASO REAL · FORTIGUARD · SRV-WEB-01' },
+};
+
+export function getScenarioForLevel(levelId?: number | null): PracticeScenario | null {
+  if (levelId == null) return null;
+  return PRACTICE_SCENARIOS[levelId] ?? null;
+}
 
 function tarea1TechAndes(): MissionLevel {
   return {
-    id: 101, trayectoId: 2,
-    name: '🚨 TAREA PRÁCTICA: Incidente en TechAndes',
-    description: 'Caso real de soporte: diagnostica, corrige y documenta un incidente nocturno en el servidor.',
+    id: 101, trayectoId: 1,
+    name: 'TAREA PRÁCTICA · Básico: Incidente en TechAndes',
+    description: 'Caso real: el turno de noche perdió la copia diaria del servidor.',
     unlocked: false, completed: false,
     steps: [
-      { id: 'tp1_s01', command: 'pwd', required: true, completed: false,
-        description: 'Confirma en qué ruta exacta te encuentras.',
-        hint: 'pwd', expectedOutput: '/home/estudiante',
-        mascotRest: 'Primero la ubicación: pwd.', mascotTip: 'Escribe pwd.', mascotSuccess: 'Ahí estás.' },
-      { id: 'tp1_s02', command: 'ls -la /var/log', altCommands: ['ls -la /var/log/', 'ls -lah /var/log', 'ls -l /var/log'], required: true, completed: false,
-        description: 'Inspecciona /var/log con permisos, dueños y ocultos.',
-        hint: 'ls -la /var/log',
-        mascotRest: 'Los logs ocultan cosas: ls -la.', mascotTip: 'Prueba ls -la /var/log.', mascotSuccess: 'Registros a la vista.' },
-      { id: 'tp1_s03', command: 'cd /home/estudiante/documentos', altCommands: ['cd documentos', 'cd /home/estudiante/documentos/'], required: true, completed: false,
-        description: 'Entra a tu directorio de documentos.',
-        hint: 'cd documentos',
-        mascotRest: 'Tu espacio de trabajo es documentos.', mascotTip: 'cd documentos', mascotSuccess: 'En tu carpeta.' },
-      { id: 'tp1_s04', command: 'head -n 5 diario.txt', altCommands: ['head -5 diario.txt', 'head -n 5 /home/estudiante/documentos/diario.txt', 'head /home/estudiante/documentos/diario.txt'], required: true, completed: false,
-        description: 'Lee solo las primeras 5 líneas del diario del día.',
-        hint: 'head -n 5 diario.txt',
-        mascotRest: 'Empieza por el principio: head.', mascotTip: 'head -n 5 diario.txt', mascotSuccess: 'Así empezó el día.' },
-      { id: 'tp1_s05', command: 'mkdir -p proyectos/modulo1', altCommands: ['mkdir -p /home/estudiante/documentos/proyectos/modulo1'], required: true, completed: false,
-        description: 'Crea de un solo golpe la ruta anidada proyectos/modulo1.',
-        hint: 'mkdir -p crea padres automáticamente',
-        mascotRest: 'Un golpe: mkdir -p.', mascotTip: 'mkdir -p proyectos/modulo1', mascotSuccess: 'Estructura creada.' },
-      { id: 'tp1_s06', command: 'touch proyectos/modulo1/reporte.txt', altCommands: ['touch /home/estudiante/documentos/proyectos/modulo1/reporte.txt'], required: true, completed: false,
-        description: 'Crea el archivo vacío reporte.txt en modulo1.',
-        hint: 'touch proyectos/modulo1/reporte.txt',
-        mascotRest: 'touch crea el archivo vacío.', mascotTip: 'touch proyectos/modulo1/reporte.txt', mascotSuccess: 'Archivo listo.' },
-      { id: 'tp1_s07', command: 'echo "Sistema Operativo Linux UPTA" > proyectos/modulo1/reporte.txt', altCommands: ["echo 'Sistema Operativo Linux UPTA' > proyectos/modulo1/reporte.txt", 'echo Sistema Operativo Linux UPTA > proyectos/modulo1/reporte.txt', 'echo "Sistema Operativo Linux UPTA" > /home/estudiante/documentos/proyectos/modulo1/reporte.txt'], required: true, completed: false,
-        description: 'Escribe el título oficial en reporte.txt (sobrescribir).',
-        hint: 'echo "…" > archivo',
-        mascotRest: 'Shell escribe: echo con >.', mascotTip: 'echo "Sistema Operativo Linux UPTA" > proyectos/modulo1/reporte.txt', mascotSuccess: 'Encabezado escrito.' },
-      { id: 'tp1_s08', command: 'cp proyectos/modulo1/reporte.txt proyectos/modulo1/backup.txt', altCommands: ['cp /home/estudiante/documentos/proyectos/modulo1/reporte.txt /home/estudiante/documentos/proyectos/modulo1/backup.txt'], required: true, completed: false,
-        description: 'Respalda el reporte como backup.txt.',
-        hint: 'cp origen destino',
-        mascotRest: 'Respaldos primero: cp.', mascotTip: 'cp proyectos/modulo1/reporte.txt proyectos/modulo1/backup.txt', mascotSuccess: 'Copia de seguridad hecha.' },
-      { id: 'tp1_s09', command: 'chmod 600 proyectos/modulo1/backup.txt', altCommands: ['chmod 600 /home/estudiante/documentos/proyectos/modulo1/backup.txt'], required: true, completed: false,
-        description: 'Restringe backup.txt: solo el dueño puede leer/escribir.',
-        hint: 'chmod 600 = rw-------',
-        mascotRest: 'Datos sensibles: 600.', mascotTip: 'chmod 600 proyectos/modulo1/backup.txt', mascotSuccess: 'Solo tú puedes leerlo.' },
-      { id: 'tp1_s10', command: 'chmod 755 proyectos/modulo1', altCommands: ['chmod 755 /home/estudiante/documentos/proyectos/modulo1'], required: true, completed: false,
-        description: 'Que la carpeta permita lectura y navegación estándar.',
-        hint: 'chmod 755 = rwxr-xr-x',
-        mascotRest: 'Directorios navegables: 755.', mascotTip: 'chmod 755 proyectos/modulo1', mascotSuccess: 'Carpeta accesible.' },
-      { id: 'tp1_s11', command: 'whoami', required: true, completed: false,
-        description: 'Confirma con qué usuario firmas la auditoría.',
-        hint: 'whoami', expectedOutput: 'estudiante',
-        mascotRest: '¿Quién eres ante el sistema?', mascotTip: 'whoami', mascotSuccess: 'estudiante. Firmado.' },
-      { id: 'tp1_s12', command: 'tail -n 15 /var/log/sys_events.log', altCommands: ['tail -15 /var/log/sys_events.log'], required: true, completed: false,
-        description: 'Mira las últimas 15 líneas del registro del incidente.',
-        hint: 'tail -n 15 /var/log/sys_events.log',
-        mascotRest: 'El final cuenta la historia: tail.', mascotTip: 'tail -n 15 /var/log/sys_events.log', mascotSuccess: 'Eventos recientes vistos.' },
-      { id: 'tp1_s13', command: 'grep "ERROR" /var/log/sys_events.log', altCommands: ['grep ERROR /var/log/sys_events.log', "grep 'ERROR' /var/log/sys_events.log", "grep -n ERROR /var/log/sys_events.log"], required: true, completed: false,
-        description: 'Aísla únicamente las líneas ERROR.',
-        hint: 'grep "ERROR" /var/log/sys_events.log',
-        mascotRest: 'grep es el sabueso de ERROR.', mascotTip: 'grep "ERROR" /var/log/sys_events.log', mascotSuccess: 'Errores aislados.' },
-      { id: 'tp1_s14', command: 'find /home -name "*.conf"', altCommands: ["find /home -name '*.conf'", 'find /home -name *.conf'], required: true, completed: false,
-        description: 'Localiza todas las configuraciones .conf bajo /home.',
-        hint: 'find /home -name "*.conf"',
-        mascotRest: 'find buscan en tiempo real.', mascotTip: 'find /home -name "*.conf"', mascotSuccess: 'Configuraciones encontradas.' },
-      { id: 'tp1_s15', command: 'grep "WARNING" /var/log/sys_events.log | wc -l', altCommands: ['grep WARNING /var/log/sys_events.log | wc -l', "grep -c WARNING /var/log/sys_events.log", "grep -i warning /var/log/sys_events.log | wc -l"], required: true, completed: false,
-        description: 'Cuántas alertas WARNING hubo anoche.',
-        hint: 'grep "WARNING" … | wc -l (son 14)', expectedOutput: '14',
-        mascotRest: 'Tubería: grep | wc -l.', mascotTip: 'grep "WARNING" /var/log/sys_events.log | wc -l', mascotSuccess: '14 alertas. Dato duro.' },
-      { id: 'tp1_s16', command: 'cat usuarios.txt | sort | uniq > usuarios_ordenados.txt', altCommands: ['sort usuarios.txt | uniq > usuarios_ordenados.txt', 'sort usuarios.txt | uniq -d > /dev/null && sort usuarios.txt | uniq > usuarios_ordenados.txt', 'cat /home/estudiante/usuarios.txt | sort | uniq > /home/estudiante/usuarios_ordenados.txt'], required: true, completed: false,
-        description: 'Depura duplicados: cat → sort → uniq, salida anexada al archivo nuevo.',
-        hint: 'cat usuarios.txt | sort | uniq > usuarios_ordenados.txt',
-        mascotRest: 'uniq solo fusiona vecinos: ordena antes.', mascotTip: 'cat usuarios.txt | sort | uniq > usuarios_ordenados.txt', mascotSuccess: 'Lista depurada.' },
-      { id: 'tp1_s17', command: 'echo "Auditoría completada por estudiante" >> usuarios_ordenados.txt', altCommands: ["echo 'Auditoría completada por estudiante' >> usuarios_ordenados.txt", 'echo Auditoría completada por estudiante >> usuarios_ordenados.txt'], required: true, completed: false,
-        description: 'AÑADE la firma de la auditoría al final del archivo (>> no borra).',
-        hint: '>> anexa sin borrar',
-        mascotRest: 'Tu firma: >> anexa.', mascotTip: 'echo "Auditoría completada por estudiante" >> usuarios_ordenados.txt', mascotSuccess: 'Auditoría firmada. Caso cerrado. 🔍' },
+      {
+        id: 't101_s1', command: 'pwd', required: true, completed: false,
+        description: 'Confirma tu ubicación antes de tocar el sistema del cliente.',
+        hint: 'Escribe "pwd".', mascotRest: 'Ubicarse primero: regla de oro del Sysadmin.',
+        mascotTip: 'pwd', mascotSuccess: 'Ubicado.', expectedOutput: '/home/estudiante',
+      },
+      {
+        id: 't101_s2', command: 'ls -la', required: true, completed: false,
+        altCommands: ['ls -al'],
+        description: 'Lista todo en tu home, incluidos archivos ocultos.',
+        hint: 'Usa "ls -la".', mascotRest: 'La "l" es de long listing, la "a" de all.',
+        mascotTip: 'ls -la', mascotSuccess: 'Listado completo.', expectedOutput: '.bashrc',
+      },
+      {
+        id: 't101_s3', command: 'cd /var/log', required: true, completed: false,
+        altCommands: ['cd /var/log/'],
+        description: 'Entra al directorio de registros del sistema.',
+        hint: 'Usa "cd /var/log".', mascotRest: 'Los logs viven en /var/log.',
+        mascotTip: 'cd /var/log', mascotSuccess: 'Dentro de /var/log.', expectedOutput: '/var/log',
+      },
+      {
+        id: 't101_s4', command: 'tail -n 20 sys_events.log', required: true, completed: false,
+        altCommands: ['tail -n 20 /var/log/sys_events.log'],
+        description: 'Lee los últimos 20 eventos del sistema.',
+        hint: 'Usa "tail -n 20 sys_events.log".', mascotRest: 'Los rastros del problema están al final del log.',
+        mascotTip: 'tail -n 20 sys_events.log', mascotSuccess: 'Últimos 20 eventos vistos.', expectedOutput: 'ERROR',
+      },
+      {
+        id: 't101_s5', command: 'grep "ERROR" sys_events.log', required: true, completed: false,
+        altCommands: ['grep ERROR sys_events.log', "grep 'ERROR' sys_events.log", 'grep "ERROR" /var/log/sys_events.log'],
+        description: 'Aísla solo los eventos graves.',
+        hint: 'Usa "grep \"ERROR\" sys_events.log".', mascotRest: 'grep filtra el ruido.',
+        mascotTip: 'grep "ERROR" sys_events.log', mascotSuccess: 'Errores aislados.', expectedOutput: 'ERROR',
+      },
+      {
+        id: 't101_s6', command: 'find /home -name "*.conf"', required: true, completed: false,
+        altCommands: ['find /home/estudiante -name "*.conf"'],
+        description: 'Localiza las configuraciones .conf del laboratorio.',
+        hint: 'Usa "find /home -name \"*.conf\"".', mascotRest: 'find busca por nombre recursivamente.',
+        mascotTip: 'find /home -name "*.conf"', mascotSuccess: 'Configuraciones ubicadas.', expectedOutput: '.conf',
+      },
+      {
+        id: 't101_s7', command: 'mkdir /tmp/techandes_respaldo', required: true, completed: false,
+        altCommands: ['mkdir -p /tmp/techandes_respaldo'],
+        description: 'Crea la carpeta de respaldo del incidente.',
+        hint: 'Usa "mkdir /tmp/techandes_respaldo".', mascotRest: 'Toda evidencia va a una carpeta propia.',
+        mascotTip: 'mkdir /tmp/techandes_respaldo', mascotSuccess: 'Carpeta de respaldo creada.', expectedOutput: '/tmp/techandes_respaldo',
+      },
+      {
+        id: 't101_s8', command: 'cp /var/log/sys_events.log /tmp/techandes_respaldo/', required: true, completed: false,
+        altCommands: ['cp /var/log/sys_events.log /tmp/techandes_respaldo'],
+        description: 'Copia el registro dañado a la carpeta de respaldo.',
+        hint: 'Usa "cp /var/log/sys_events.log /tmp/techandes_respaldo/".', mascotRest: 'Copiar antes de tocar nada.',
+        mascotTip: 'cp /var/log/sys_events.log /tmp/techandes_respaldo/', mascotSuccess: 'sys_events.log respaldado.', expectedOutput: '',
+      },
+      {
+        id: 't101_s9', command: 'cp /var/log/auth.log /tmp/techandes_respaldo/', required: true, completed: false,
+        altCommands: ['cp /var/log/auth.log /tmp/techandes_respaldo'],
+        description: 'Copia también el registro de accesos.',
+        hint: 'Usa "cp /var/log/auth.log /tmp/techandes_respaldo/".', mascotRest: 'Los accesos dicen quién entró y cuándo.',
+        mascotTip: 'cp /var/log/auth.log /tmp/techandes_respaldo/', mascotSuccess: 'auth.log respaldado.', expectedOutput: '',
+      },
+      {
+        id: 't101_s10', command: 'chmod 600 /tmp/techandes_respaldo/sys_events.log', required: true, completed: false,
+        description: 'Datos sensibles: solo tú puedes leer el respaldo.',
+        hint: 'Usa "chmod 600 /tmp/techandes_respaldo/sys_events.log".', mascotRest: '600 = solo el dueño lee y escribe.',
+        mascotTip: 'chmod 600 ...', mascotSuccess: 'Respaldo protegido.', expectedOutput: '',
+      },
+      {
+        id: 't101_s11', command: 'chmod 755 /tmp/techandes_respaldo', required: true, completed: false,
+        altCommands: ['chmod 755 /tmp/techandes_respaldo/'],
+        description: 'Carpeta de respaldo navegable solo por los tuyos.',
+        hint: 'Usa "chmod 755 /tmp/techandes_respaldo".', mascotRest: '755 = dueño total, grupo y otros leen y entran.',
+        mascotTip: 'chmod 755 /tmp/techandes_respaldo', mascotSuccess: 'Permisos correctos.', expectedOutput: '',
+      },
+      {
+        id: 't101_s12', command: 'whoami', required: true, completed: false,
+        description: 'Confirma bajo qué usuario cerraste el incidente.',
+        hint: 'Escribe "whoami".', mascotRest: 'Siempre firma con tu usuario.',
+        mascotTip: 'whoami', mascotSuccess: 'Incidente resuelto. Volvemos a las misiones: Nivel 5.', expectedOutput: 'estudiante',
+      },
     ],
   };
 }
 
 function tarea2FortiGuard(): MissionLevel {
   return {
-    id: 102, trayectoId: 3,
-    name: '🚨 TAREA PRÁCTICA: Intrusión en FortiGuard',
-    description: 'Facturación caída: servicio zombie, puerto sospechoso y nómina abierta al mundo.',
+    id: 102, trayectoId: 2,
+    name: 'TAREA PRÁCTICA · Intermedio: Guardia en FortiGuard',
+    description: 'Caso real: 03:12 AM, un proceso devora la CPU. Corta, archiva y entrega.',
     unlocked: false, completed: false,
     steps: [
-      { id: 'tp2_s01', command: 'cd /srv/compartido', altCommands: ['cd /srv/compartido/'], required: true, completed: false,
-        description: 'Ubícate en el recurso compartido con la nómina.',
-        hint: 'cd /srv/compartido',
-        mascotRest: 'Primero la escena del incidente.', mascotTip: 'cd /srv/compartido', mascotSuccess: 'Escena localizada.' },
-      { id: 'tp2_s02', command: 'ls -la', altCommands: ['ls -la /srv/compartido', 'ls -lah'], required: true, completed: false,
-        description: 'Mira permisos: alguien dejó nomina_2026.csv abierto.',
-        hint: 'ls -la',
-        mascotRest: 'ls -la delata permisos abiertos.', mascotTip: 'ls -la', mascotSuccess: 'Puerta abierta. Confirmada.' },
-      { id: 'tp2_s03', command: 'chmod 600 nomina_2026.csv', altCommands: ['chmod u=rw,go= nomina_2026.csv'], required: true, completed: false,
-        description: 'Cierra acceso: solo el dueño lee/escribe.',
-        hint: 'chmod 600',
-        mascotRest: 'Herida primero: cerrar la nómina.', mascotTip: 'chmod 600 nomina_2026.csv', mascotSuccess: 'Nómina blindada.' },
-      { id: 'tp2_s04', command: 'tar -czvf nomina_segura.tar.gz nomina_2026.csv', altCommands: ['tar -czf nomina_segura.tar.gz nomina_2026.csv', 'tar czvf nomina_segura.tar.gz nomina_2026.csv'], required: true, completed: false,
-        description: 'Empaqueta la evidencia segura con compresión.',
-        hint: 'tar -czvf paquete archivo',
-        mascotRest: 'Empaqueta la evidencia ya.', mascotTip: 'tar -czvf nomina_segura.tar.gz nomina_2026.csv', mascotSuccess: 'Evidencia empaquetada.' },
-      { id: 'tp2_s05', command: 'tail -n 10 /var/log/mysql/error.log', altCommands: ['tail -10 /var/log/mysql/error.log'], required: true, completed: false,
-        description: 'Lee las últimas 10 líneas del error.log de MySQL.',
-        hint: 'tail -n 10 /var/log/mysql/error.log',
-        mascotRest: 'El log del motor: tail.', mascotTip: 'tail -n 10 /var/log/mysql/error.log', mascotSuccess: 'Hora del fallo: 03:12.' },
-      { id: 'tp2_s06', command: 'grep "ERROR" /var/log/mysql/error.log | wc -l', altCommands: ['grep ERROR /var/log/mysql/error.log | wc -l', 'grep -c "ERROR" /var/log/mysql/error.log', 'grep -c ERROR /var/log/mysql/error.log'], required: true, completed: false,
-        description: 'Cuenta cuántos errores registró MySQL.',
-        hint: 'grep "ERROR" … | wc -l',
-        mascotRest: 'Cuenta los cadáveres: grep | wc.', mascotTip: 'grep "ERROR" /var/log/mysql/error.log | wc -l', mascotSuccess: 'Errores contados.' },
-      { id: 'tp2_s07', command: 'systemctl status mysql', altCommands: ['systemctl status mysql.service'], required: true, completed: false,
-        description: 'Verifica si mysqld vive o está en caída.',
-        hint: 'systemctl status mysql',
-        mascotRest: 'Pulso del servicio: status.', mascotTip: 'systemctl status mysql', mascotSuccess: 'Servicio muerto confirmado.' },
-      { id: 'tp2_s08', command: 'ss -tuln', altCommands: ['ss -tulnp', 'ss -tln', 'ss -tulpn'], required: true, completed: false,
-        description: '¿El puerto 3306 escucha algo?',
-        hint: 'ss -tuln',
-        mascotRest: 'Puertos abiertos: ss.', mascotTip: 'ss -tuln', mascotSuccess: '3306 mudo. Cero respuesta.' },
-      { id: 'tp2_s09', command: 'journalctl -p err -n 10 --no-pager', altCommands: ['journalctl -p err -n 10', 'journalctl -x -p err -n 10'], required: true, completed: false,
-        description: 'Los 10 errores más graves del diario del sistema.',
-        hint: 'journalctl -p err -n 10',
-        mascotRest: 'El diario del núcleo: journalctl.', mascotTip: 'journalctl -p err -n 10 --no-pager', mascotSuccess: 'Errores de madrugada visibles.' },
-      { id: 'tp2_s10', command: 'ps aux --sort=-%mem | head -n 3', altCommands: ['ps aux --sort=-%mem | head -3'], required: true, completed: false,
-        description: '¿Quién devoró la memoria en la madrugada?',
-        hint: 'ps aux --sort=-%mem | head -n 3',
-        mascotRest: 'El devorador de RAM está entre ellos.', mascotTip: 'ps aux --sort=-%mem | head -n 3', mascotSuccess: 'Culpable identificado.' },
-      { id: 'tp2_s11', command: 'df -h', altCommands: ['df -h /', 'df -hT'], required: true, completed: false,
-        description: '¿Disco lleno? Siempre sospechoso número uno.',
-        hint: 'df -h',
-        mascotRest: 'Primer sospechoso: disco lleno.', mascotTip: 'df -h', mascotSuccess: '58%: sin presión de disco.' },
-      { id: 'tp2_s12', command: 'last -n 5', altCommands: ['last -5'], required: true, completed: false,
-        description: '¿Quién estuvo conectado anoche?',
-        hint: 'last -n 5',
-        mascotRest: 'El libro de visitas: last.', mascotTip: 'last -n 5', mascotSuccess: 'Conexiones nocturnas. Registrado.' },
-      { id: 'tp2_s13', command: 'id', required: true, completed: false,
-        description: 'Confirma tu UID/GID antes de cerrar el caso.',
-        hint: 'id', expectedOutput: 'estudiante',
-        mascotRest: 'Tu identidad: id.', mascotTip: 'id', mascotSuccess: 'Identidad en orden.' },
-      { id: 'tp2_s14', command: 'journalctl -u mysql -n 10 --no-pager', altCommands: ['journalctl -u mysql -n 10'], required: true, completed: false,
-        description: 'El diario del caso mysql: OOM killer confirmado.',
-        hint: 'journalctl -u mysql -n 10',
-        mascotRest: 'Diario por unidad: -u mysql.', mascotTip: 'journalctl -u mysql -n 10 --no-pager', mascotSuccess: 'OOM confirmado en el diario.' },
+      {
+        id: 't102_s1', command: 'tail -n 20 /var/log/sys_events.log', required: true, completed: false,
+        altCommands: ['cd /var/log && tail -n 20 sys_events.log'],
+        description: 'Revisa qué estaba pasando a las 03:12.',
+        hint: 'Usa "tail -n 20 /var/log/sys_events.log".', mascotRest: 'Todo incidente empieza por los últimos eventos.',
+        mascotTip: 'tail -n 20 /var/log/sys_events.log', mascotSuccess: 'Contexto claro.', expectedOutput: 'ERROR',
+      },
+      {
+        id: 't102_s2', command: 'grep "ERROR" /var/log/sys_events.log | wc -l', required: true, completed: false,
+        altCommands: ['grep ERROR /var/log/sys_events.log | wc -l'],
+        description: 'Cuenta los errores sin perderte en el texto.',
+        hint: 'Usa "grep \"ERROR\" /var/log/sys_events.log | wc -l".', mascotRest: 'Pipe final: wc -l cuenta líneas.',
+        mascotTip: 'grep "ERROR" /var/log/sys_events.log | wc -l', mascotSuccess: 'Conteo listo.', expectedOutput: '14',
+      },
+      {
+        id: 't102_s3', command: 'ps aux | grep "python"', required: true, completed: false,
+        altCommands: ['ps aux | grep python'],
+        description: 'Detecta el minero emboscado (PID 4477) en el nodo web.',
+        hint: 'Usa "ps aux | grep \"python\"".', mascotRest: 'El www-data no debería minar criptomonedas.',
+        mascotTip: 'ps aux | grep "python"', mascotSuccess: 'Minero localizado: PID 4477.', expectedOutput: 'crypto_minero.py',
+      },
+      {
+        id: 't102_s4', command: 'kill -9 4477', required: true, completed: false,
+        description: 'Corta el minero (PID 4477).',
+        hint: 'Usa "kill -9 4477".', mascotRest: '-9 fuerza el cierre: sin negociar.',
+        mascotTip: 'kill -9 4477', mascotSuccess: 'Minero terminado.', expectedOutput: '',
+      },
+      {
+        id: 't102_s5', command: 'mkdir -p /tmp/incidentes', required: true, completed: false,
+        description: 'Carpeta para la evidencia del incidente.',
+        hint: 'Usa "mkdir -p /tmp/incidentes".', mascotRest: 'Evidencia siempre en su propia carpeta.',
+        mascotTip: 'mkdir -p /tmp/incidentes', mascotSuccess: 'Evidencia lista.', expectedOutput: '/tmp/incidentes',
+      },
+      {
+        id: 't102_s6', command: 'tar -czvf /tmp/incidentes/evidencia.tar.gz /var/log', required: true, completed: false,
+        altCommands: ['tar -czf /tmp/incidentes/evidencia.tar.gz /var/log'],
+        description: 'Empaqueta y comprime la evidencia.',
+        hint: 'Usa "tar -czvf /tmp/incidentes/evidencia.tar.gz /var/log".', mascotRest: 'tar + gzip: la caja fuerte de Linux.',
+        mascotTip: 'tar -czvf ...', mascotSuccess: 'Evidencia empaquetada.', expectedOutput: 'tar:',
+      },
+      {
+        id: 't102_s7', command: 'cat /home/estudiante/usuarios.txt | sort | uniq > usuarios_ordenados.txt', required: true, completed: false,
+        altCommands: ['sort /home/estudiante/usuarios.txt | uniq > usuarios_ordenados.txt',
+                      'cat /home/estudiante/usuarios.txt | sort | uniq > /home/estudiante/usuarios_ordenados.txt'],
+        description: 'Censo sin duplicados para el informe del auditor.',
+        hint: 'Usa "cat .../usuarios.txt | sort | uniq > usuarios_ordenados.txt".', mascotRest: 'sort ordena, uniq quita repetidos.',
+        mascotTip: 'cat ... | sort | uniq > usuarios_ordenados.txt', mascotSuccess: 'Censo limpio.', expectedOutput: '',
+      },
+      {
+        id: 't102_s8', command: 'ls -lh /tmp/incidentes', required: true, completed: false,
+        description: 'Verifica el paquete de evidencia.',
+        hint: 'Usa "ls -lh /tmp/incidentes".', mascotRest: '-h = human readable (KB, MB).',
+        mascotTip: 'ls -lh /tmp/incidentes', mascotSuccess: 'Paquete a la vista.', expectedOutput: '.tar.gz',
+      },
+      {
+        id: 't102_s9', command: 'useradd -m auditor_jr', required: true, completed: false,
+        altCommands: ['useradd auditor_jr'],
+        description: 'Alta temporal para el auditor externo.',
+        hint: 'Usa "useradd -m auditor_jr".', mascotRest: '-m crea su home automáticamente.',
+        mascotTip: 'useradd -m auditor_jr', mascotSuccess: 'Auditor dado de alta.', expectedOutput: '',
+      },
+      {
+        id: 't102_s10', command: 'chown auditor_jr /tmp/incidentes', required: true, completed: false,
+        altCommands: ['chown auditor_jr /tmp/incidentes/'],
+        description: 'Entrega la evidencia al auditor.',
+        hint: 'Usa "chown auditor_jr /tmp/incidentes".', mascotRest: 'chown reasigna el dueño del recurso.',
+        mascotTip: 'chown auditor_jr /tmp/incidentes', mascotSuccess: 'Evidencia entregada.', expectedOutput: '',
+      },
+      {
+        id: 't102_s11', command: 'chmod 770 /tmp/incidentes', required: true, completed: false,
+        altCommands: ['chmod 770 /tmp/incidentes/'],
+        description: 'Permisos totales para dueño y grupo; fuera otros.',
+        hint: 'Usa "chmod 770 /tmp/incidentes".', mascotRest: '770: dueño y grupo con todo, resto fuera.',
+        mascotTip: 'chmod 770 /tmp/incidentes', mascotSuccess: 'Permisos fijados.', expectedOutput: '',
+      },
+      {
+        id: 't102_s12', command: 'ls -lh /tmp/incidentes', required: true, completed: false,
+        description: 'Cierra verificando propiedad y permisos.',
+        hint: 'Usa "ls -lh /tmp/incidentes".', mascotRest: 'Siempre verifica al final.',
+        mascotTip: 'ls -la /tmp/incidentes', mascotSuccess: 'Guardia cerrada. Volvemos: Nivel 9.', expectedOutput: 'tar.gz',
+      },
     ],
   };
 }
 
-/** Las dos tareas prácticas de campo */
+function tarea3FortiGuardWeb(): MissionLevel {
+  return {
+    id: 103, trayectoId: 3,
+    name: 'TAREA PRÁCTICA · Avanzado: Auditoría Nocturna en FortiGuard',
+    description: 'Caso real: 02:47 AM, el servicio web cayó y hay accesos anómalos.',
+    unlocked: false, completed: false,
+    steps: [
+      {
+        id: 't103_s1', command: 'ip a', required: true, completed: false,
+        altCommands: ['ifconfig'],
+        description: 'Inspecciona las interfaces del servidor.',
+        hint: 'Usa "ip a".', mascotRest: 'Primero la red, luego la aplicación.',
+        mascotTip: 'ip a', mascotSuccess: 'Interfaces a la vista.', expectedOutput: 'eth0',
+      },
+      {
+        id: 't103_s2', command: 'ss -tuln', required: true, completed: false,
+        altCommands: ['netstat -tuln'],
+        description: 'El puerto 80/443 no escucha: nginx está caído.',
+        hint: 'Usa "ss -tuln".', mascotRest: '-tuln: TCP, UDP, Listening, Numeric.',
+        mascotTip: 'ss -tuln', mascotSuccess: 'Nginx ausente, confirmado.', expectedOutput: 'LISTEN',
+      },
+      {
+        id: 't103_s3', command: 'systemctl status nginx', required: true, completed: false,
+        description: 'Confirma el estado real del servicio.',
+        hint: 'Usa "systemctl status nginx".', mascotRest: 'status no miente: activo o muerto.',
+        mascotTip: 'systemctl status nginx', mascotSuccess: 'Servicio detenido confirmado.', expectedOutput: 'nginx',
+      },
+      {
+        id: 't103_s4', command: 'journalctl -u nginx -n 10 --no-pager', required: true, completed: false,
+        altCommands: ['journalctl -u nginx -n 10'],
+        description: 'Lee los últimos errores del servicio en el diario.',
+        hint: 'Usa "journalctl -u nginx -n 10 --no-pager".', mascotRest: 'El diario guarda la causa de la caída.',
+        mascotTip: 'journalctl -u nginx -n 10 --no-pager', mascotSuccess: 'Causa de la caída visible.', expectedOutput: 'ERROR',
+      },
+      {
+        id: 't103_s5', command: 'systemctl restart nginx', required: true, completed: false,
+        description: 'Levanta el servicio de nuevo.',
+        hint: 'Usa "systemctl restart nginx".', mascotRest: 'restart = stop + start en un paso.',
+        mascotTip: 'systemctl restart nginx', mascotSuccess: 'Servicio reiniciado.', expectedOutput: '',
+      },
+      {
+        id: 't103_s6', command: 'systemctl enable nginx', required: true, completed: false,
+        description: 'Asegura que arranque en cada reinicio.',
+        hint: 'Usa "systemctl enable nginx".', mascotRest: 'enable lo enciende en cada arranque del sistema.',
+        mascotTip: 'systemctl enable nginx', mascotSuccess: 'Arranque persistente asegurado.', expectedOutput: '',
+      },
+      {
+        id: 't103_s7', command: 'tail -n 12 /var/log/auth.log', required: true, completed: false,
+        altCommands: ['tail -n 12 auth.log'],
+        description: 'Revisa los últimos intentos de acceso.',
+        hint: 'Usa "tail -n 12 /var/log/auth.log".', mascotRest: 'auth.log registra cada login del sistema.',
+        mascotTip: 'tail -n 12 /var/log/auth.log', mascotSuccess: 'Accesos recientes vistos.', expectedOutput: 'FAILED',
+      },
+      {
+        id: 't103_s8', command: 'grep "FAILED LOGIN" /var/log/auth.log | tail -n 10', required: true, completed: false,
+        altCommands: ['grep "FAILED LOGIN" /var/log/auth.log'],
+        description: 'Aísla los intentos fallidos de la noche.',
+        hint: 'Usa "grep \"FAILED LOGIN\" /var/log/auth.log | tail -n 10".', mascotRest: 'Patrón exacto: FAILED LOGIN.',
+        mascotTip: 'grep "FAILED LOGIN" /var/log/auth.log | tail -n 10', mascotSuccess: 'Intrusos en evidencia.', expectedOutput: 'FAILED LOGIN',
+      },
+      {
+        id: 't103_s9', command: 'journalctl -p err -n 5 --no-pager', required: true, completed: false,
+        altCommands: ['journalctl -p err -n 5'],
+        description: 'Cierra el caso: errores del sistema en los últimos registros.',
+        hint: 'Usa "journalctl -p err -n 5 --no-pager".', mascotRest: 'El parte médico: solo errores.',
+        mascotTip: 'journalctl -p err -n 5 --no-pager', mascotSuccess: 'Cero pendientes. Caso cerrado.', expectedOutput: 'ERROR',
+      },
+      {
+        id: 't103_s10', command: 'history', required: true, completed: false,
+        description: 'Extrae el historial de comandos del turno para el informe.',
+        hint: 'Escribe "history".', mascotRest: 'El informe final necesita tu rastro.',
+        mascotTip: 'history', mascotSuccess: 'Caso cerrado. Auditoría entregada.', expectedOutput: '',
+      },
+    ],
+  };
+}
+
+/** Las tres tareas prácticas de campo (una por fase) */
 export function createTareaLevels(): MissionLevel[] {
-  return [tarea1TechAndes(), tarea2FortiGuard()];
+  return [tarea1TechAndes(), tarea2FortiGuard(), tarea3FortiGuardWeb()];
 }
 
 // ─── Backward compatibility ─────────────────────────────
@@ -738,13 +864,26 @@ export function createDefaultLevels(): MissionLevel[] {
 }
 
 /**
- * Conserva el progreso guardado y añade niveles nuevos del catálogo
- * (p. ej. las TAREAS PRÁCTICAS 101/102 en instalaciones viejas).
+ * Catálogo manda en metadatos (fases, nombres y pasos del catálogo);
+ * el progreso guardado conserva desbloqueos y pasos completados.
+ * Los pasos renombrados/retirados simplemente no aplican.
  */
 export function mergeWithDefaultLevels(saved: MissionLevel[]): MissionLevel[] {
   const defaults = createDefaultLevels();
   const byId = new Map(saved.map((l) => [l.id, l]));
-  return defaults.map((d) => byId.get(d.id) ?? d);
+  return defaults.map((d) => {
+    const s = byId.get(d.id);
+    if (!s) return d;
+    return {
+      ...d,
+      unlocked: Boolean(s.unlocked) || d.unlocked,
+      completed: Boolean(s.completed),
+      steps: d.steps.map((step) => ({
+        ...step,
+        completed: s.steps?.some((sp) => sp.id === step.id && sp.completed) ?? false,
+      })),
+    };
+  });
 }
 
 // ─── Progress calculation ─────────────────────────────
@@ -812,17 +951,22 @@ export function checkStepCompletion(
     }
   }
 
-  // ─── TAREAS PRÁCTICAS: desbloqueo por hito global ───
+  // ─── TAREAS PRÁCTICAS: una por fase, hito global ───
   const byId = (id: number) => levels.find((l) => l.id === id);
   const tarea1 = byId(101);
   const tarea2 = byId(102);
+  const tarea3 = byId(103);
   if (tarea1 && !tarea1.unlocked
-      && [1, 2, 3, 4, 5].every((id) => byId(id)?.completed)) {
+      && [1, 2, 3, 4].every((id) => byId(id)?.completed)) {
     tarea1.unlocked = true;
   }
   if (tarea2 && !tarea2.unlocked
-      && [6, 7, 8, 9, 10, 11, 12].every((id) => byId(id)?.completed)) {
+      && [5, 6, 7, 8].every((id) => byId(id)?.completed)) {
     tarea2.unlocked = true;
+  }
+  if (tarea3 && !tarea3.unlocked
+      && [9, 10, 11, 12].every((id) => byId(id)?.completed)) {
+    tarea3.unlocked = true;
   }
 
   return { stepCompleted: completedStep, levels };

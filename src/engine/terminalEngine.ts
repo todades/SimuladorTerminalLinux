@@ -78,11 +78,11 @@ export function createTerminalState(studentName: string): TerminalState {
   };
 }
 
-export function getPrompt(cwd: string): string {
+export function getPrompt(cwd: string, host = 'upta'): string {
   const displayPath = cwd === '/home/estudiante'
     ? '~'
     : cwd.replace('/home/estudiante', '~');
-  return `estudiante@upta:${displayPath}$ `;
+  return `estudiante@${host}:${displayPath}$ `;
 }
 
 export interface CommandResult {
@@ -1427,6 +1427,9 @@ function execSystemCommand(args: string[], ctx: ExecCtx): StageResult | null {
       if (!state.killedPids.includes(4092)) {
         rows.push({ user: 'estudiante', pid: 4092, cpu: 85.4, mem: 2.1, vsz: 304112, rss: 42800, tty: 'pts/0', stat: 'R', start: '09:30', time: '12:44', command: 'python script_infinito.py' });
       }
+      if (!state.killedPids.includes(4477)) {
+        rows.push({ user: 'www-data', pid: 4477, cpu: 97.3, mem: 0.6, vsz: 388021, rss: 15200, tty: '?', stat: 'R', start: '02:12', time: '47:03', command: 'python crypto_minero.py' });
+      }
       rows.push({ user: 'estudiante', pid: 5120, cpu: 0.0, mem: 0.1, vsz: 9844, rss: 3500, tty: 'pts/1', stat: 'R+', start: '10:05', time: '0:00', command: 'ps aux' });
 
       // Ordenamiento: --sort=-%mem (desc), --sort=-%cpu (desc)
@@ -1443,7 +1446,7 @@ function execSystemCommand(args: string[], ctx: ExecCtx): StageResult | null {
       for (const r of rows) {
         lines.push(out(
           `${r.user.padEnd(10)} ${String(r.pid).padStart(5)} ${r.cpu.toFixed(1).padStart(4)} ${r.mem.toFixed(1).padStart(4)} ${String(r.vsz).padStart(7)} ${String(r.rss).padStart(5)} ${r.tty.padEnd(8)} ${r.stat.padEnd(4)} ${r.start.padEnd(5)} ${r.time.padStart(6)} ${r.command}`,
-          r.pid === 4092 ? 'warning' : 'output',
+          (r.pid === 4092 || r.pid === 4477) ? 'warning' : 'output',
         ));
       }
       return { lines };
@@ -1458,6 +1461,14 @@ function execSystemCommand(args: string[], ctx: ExecCtx): StageResult | null {
         return {
           lines: sig
             ? [out('[1]+  Killed                  python script_infinito.py')]
+            : [out('')],
+        };
+      }
+      if (pid === 4477 && !state.killedPids.includes(4477)) {
+        state.killedPids.push(4477);
+        return {
+          lines: sig
+            ? [out('[2]+  Killed                  python crypto_minero.py')]
             : [out('')],
         };
       }

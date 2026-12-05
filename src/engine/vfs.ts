@@ -169,7 +169,7 @@ export function buildBaseVFS(): VFSNode {
     modified: now,
   });
 
-  // ─── /home/estudiante/config (Trayecto II) ─────────
+  // ─── /home/estudiante/config (Fase Intermedio) ─────────
   const configDir = ensureDir(estudianteDir, 'config', 'estudiante', 'estudiante');
   configDir.children!.set('red.conf', {
     type: 'file', name: 'red.conf', permissions: '-rw-r--r--',
@@ -216,7 +216,7 @@ export function buildBaseVFS(): VFSNode {
     content: secretoDb, modified: now,
   });
 
-  // ─── /home/estudiante/usuarios.txt (Trayecto II) ───
+  // ─── /home/estudiante/usuarios.txt (Fase Intermedio) ───
   estudianteDir.children!.set('usuarios.txt', {
     type: 'file', name: 'usuarios.txt', permissions: '-rw-r--r--',
     owner: 'estudiante', group: 'estudiante', size: 280,
@@ -224,7 +224,7 @@ export function buildBaseVFS(): VFSNode {
     modified: now,
   });
 
-  // ─── /home/estudiante/auditoria.sh (Trayecto IV) ──
+  // ─── /home/estudiante/auditoria.sh (Fase Avanzado) ──
   estudianteDir.children!.set('auditoria.sh', {
     type: 'file', name: 'auditoria.sh', permissions: '-rw-r--r--',
     owner: 'estudiante', group: 'estudiante', size: 0,
@@ -282,11 +282,11 @@ export function buildBaseVFS(): VFSNode {
     content: nominaCsv, modified: now,
   });
 
-  // ─── /var/log (Trayectos + Contratos 3, 6 & Misión Integradora) ──
+  // ─── /var/log (Fases y registros de auditoría) ──
   const varLogDir = ensureDir(varDir, 'log');
   ensureDir(varDir, 'backups');
 
-  // sys_events.log (Trayecto II)
+  // sys_events.log (Fase Intermedio)
   varLogDir.children!.set('sys_events.log', {
     type: 'file', name: 'sys_events.log', permissions: '-rw-r-----',
     owner: 'root', group: 'root', size: 4096,
@@ -294,7 +294,7 @@ export function buildBaseVFS(): VFSNode {
     modified: now,
   });
 
-  // auth.log (Trayecto IV)
+  // auth.log (Fase Avanzado)
   varLogDir.children!.set('auth.log', {
     type: 'file', name: 'auth.log', permissions: '-rw-r-----',
     owner: 'root', group: 'root', size: 3072,
