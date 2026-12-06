@@ -568,12 +568,14 @@ export interface PracticeScenario {
   host: string;
   title: string;
   badge: string;
+  /** Directorio de arranque del escenario (cwd al entrar) */
+  cwd: string;
 }
 
 export const PRACTICE_SCENARIOS: Record<number, PracticeScenario> = {
-  101: { host: 'techandes', title: 'TechAndes · SRV-01', badge: 'CASO REAL · TECHANDES · PRODUCCIÓN' },
-  102: { host: 'fortiguard', title: 'FortiGuard SOC · NOC-2', badge: 'CASO REAL · FORTIGUARD SOC · GUARDIA NOCTURNA' },
-  103: { host: 'fortweb',   title: 'FortiGuard · SRV-WEB-01', badge: 'CASO REAL · FORTIGUARD · SRV-WEB-01' },
+  101: { host: 'techandes-srv01', title: 'TechAndes · SRV-01', badge: 'CASO REAL · TECHANDES · PRODUCCIÓN', cwd: '/var/log/techandes' },
+  102: { host: 'fortiguard-noc',  title: 'FortiGuard SOC · NOC-2', badge: 'CASO REAL · FORTIGUARD SOC · GUARDIA', cwd: '/srv/compartido' },
+  103: { host: 'fortweb-01',      title: 'FortiGuard · SRV-WEB-01', badge: 'CASO REAL · FORTIGUARD · SRV-WEB-01', cwd: '/var/log/nginx' },
 };
 
 export function getScenarioForLevel(levelId?: number | null): PracticeScenario | null {
@@ -585,89 +587,88 @@ function tarea1TechAndes(): MissionLevel {
   return {
     id: 101, trayectoId: 1,
     name: 'TAREA PRÁCTICA · Básico: Incidente en TechAndes',
-    description: 'Caso real: el turno de noche perdió la copia diaria del servidor.',
+    description: 'Caso real: el servidor reporta accesos anómalos desde la madrugada.',
     unlocked: false, completed: false,
     steps: [
       {
-        id: 't101_s1', command: 'pwd', required: true, completed: false,
-        description: 'Confirma tu ubicación antes de tocar el sistema del cliente.',
-        hint: 'Escribe "pwd".', mascotRest: 'Ubicarse primero: regla de oro del Sysadmin.',
-        mascotTip: 'pwd', mascotSuccess: 'Ubicado.', expectedOutput: '/home/estudiante',
+        id: 't101i_s1', command: 'pwd', required: true, completed: false,
+        description: 'Confirma tu sede: /var/log/techandes.',
+        hint: 'Escribe "pwd".', mascotRest: 'Ubicarse primero. Siempre.',
+        mascotTip: 'pwd', mascotSuccess: 'Ubicado.', expectedOutput: '/var/log/techandes',
       },
       {
-        id: 't101_s2', command: 'ls -la', required: true, completed: false,
+        id: 't101i_s2', command: 'ls -la', required: true, completed: false,
         altCommands: ['ls -al'],
-        description: 'Lista todo en tu home, incluidos archivos ocultos.',
-        hint: 'Usa "ls -la".', mascotRest: 'La "l" es de long listing, la "a" de all.',
-        mascotTip: 'ls -la', mascotSuccess: 'Listado completo.', expectedOutput: '.bashrc',
+        description: 'Inventario del incidente: auth.log, access.log, error.log.',
+        hint: 'Usa "ls -la".', mascotRest: 'Todo lo que hay que auditar está aquí.',
+        mascotTip: 'ls -la', mascotSuccess: 'Inventario del caso.', expectedOutput: 'auth.log',
       },
       {
-        id: 't101_s3', command: 'cd /var/log', required: true, completed: false,
-        altCommands: ['cd /var/log/'],
-        description: 'Entra al directorio de registros del sistema.',
-        hint: 'Usa "cd /var/log".', mascotRest: 'Los logs viven en /var/log.',
-        mascotTip: 'cd /var/log', mascotSuccess: 'Dentro de /var/log.', expectedOutput: '/var/log',
+        id: 't101i_s3', command: 'tail -n 20 /var/log/techandes/auth.log', required: true, completed: false,
+        altCommands: ['tail -n 20 auth.log'],
+        description: 'Lee los últimos accesos al sistema.',
+        hint: 'Usa "tail -n 20 auth.log".', mascotRest: 'Los rastros están al final del log.',
+        mascotTip: 'tail -n 20 auth.log', mascotSuccess: 'Accesos leídos.', expectedOutput: 'Failed',
       },
       {
-        id: 't101_s4', command: 'tail -n 20 sys_events.log', required: true, completed: false,
-        altCommands: ['tail -n 20 /var/log/sys_events.log'],
-        description: 'Lee los últimos 20 eventos del sistema.',
-        hint: 'Usa "tail -n 20 sys_events.log".', mascotRest: 'Los rastros del problema están al final del log.',
-        mascotTip: 'tail -n 20 sys_events.log', mascotSuccess: 'Últimos 20 eventos vistos.', expectedOutput: 'ERROR',
+        id: 't101i_s4', command: 'grep -i "failed" /var/log/techandes/auth.log | tail -n 10', required: true, completed: false,
+        altCommands: ['grep -i failed /var/log/techandes/auth.log | tail -n 10', 'grep -i "failed" auth.log | tail -n 10'],
+        description: 'Aísla los intentos de acceso fallidos.',
+        hint: 'Usa "grep -i \"failed\" auth.log | tail -n 10".', mascotRest: '-i ignora mayúsculas. Busca "failed".',
+        mascotTip: 'grep -i "failed" auth.log | tail -n 10', mascotSuccess: 'Intentos fallidos aislados.', expectedOutput: 'Failed',
       },
       {
-        id: 't101_s5', command: 'grep "ERROR" sys_events.log', required: true, completed: false,
-        altCommands: ['grep ERROR sys_events.log', "grep 'ERROR' sys_events.log", 'grep "ERROR" /var/log/sys_events.log'],
-        description: 'Aísla solo los eventos graves.',
-        hint: 'Usa "grep \"ERROR\" sys_events.log".', mascotRest: 'grep filtra el ruido.',
-        mascotTip: 'grep "ERROR" sys_events.log', mascotSuccess: 'Errores aislados.', expectedOutput: 'ERROR',
+        id: 't101i_s5', command: 'grep "198.51.100.42" /var/log/techandes/access.log', required: true, completed: false,
+        altCommands: ['grep 198.51.100.42 /var/log/techandes/access.log', 'grep "198.51.100.42" access.log'],
+        description: 'Localiza todo lo que hizo la IP sospechosa en el servidor web.',
+        hint: 'Usa "grep \"198.51.100.42\" access.log".', mascotRest: 'Una IP, todo su historial.',
+        mascotTip: 'grep "198.51.100.42" access.log', mascotSuccess: 'IP sospechosa identificada.', expectedOutput: '198.51.100.42',
       },
       {
-        id: 't101_s6', command: 'find /home -name "*.conf"', required: true, completed: false,
-        altCommands: ['find /home/estudiante -name "*.conf"'],
-        description: 'Localiza las configuraciones .conf del laboratorio.',
-        hint: 'Usa "find /home -name \"*.conf\"".', mascotRest: 'find busca por nombre recursivamente.',
-        mascotTip: 'find /home -name "*.conf"', mascotSuccess: 'Configuraciones ubicadas.', expectedOutput: '.conf',
+        id: 't101i_s6', command: 'cat /etc/nginx/nginx.conf', required: true, completed: false,
+        altCommands: ['cat nginx.conf'],
+        description: 'Revisa la configuración que el atacante intentaba explotar.',
+        hint: 'Usa "cat /etc/nginx/nginx.conf".', mascotRest: 'El objetivo del ataque: el vhost de nginx.',
+        mascotTip: 'cat /etc/nginx/nginx.conf', mascotSuccess: 'Objetivo del ataque visible.', expectedOutput: 'listen',
       },
       {
-        id: 't101_s7', command: 'mkdir /tmp/techandes_respaldo', required: true, completed: false,
-        altCommands: ['mkdir -p /tmp/techandes_respaldo'],
-        description: 'Crea la carpeta de respaldo del incidente.',
-        hint: 'Usa "mkdir /tmp/techandes_respaldo".', mascotRest: 'Toda evidencia va a una carpeta propia.',
-        mascotTip: 'mkdir /tmp/techandes_respaldo', mascotSuccess: 'Carpeta de respaldo creada.', expectedOutput: '/tmp/techandes_respaldo',
+        id: 't101i_s7', command: 'mkdir -p /tmp/techandes_respaldo', required: true, completed: false,
+        description: 'Carpeta de evidencia del incidente.',
+        hint: 'Usa "mkdir -p /tmp/techandes_respaldo".', mascotRest: 'Evidencia siempre en su propia carpeta.',
+        mascotTip: 'mkdir -p /tmp/techandes_respaldo', mascotSuccess: 'Carpeta de evidencia lista.', expectedOutput: '/tmp/techandes_respaldo',
       },
       {
-        id: 't101_s8', command: 'cp /var/log/sys_events.log /tmp/techandes_respaldo/', required: true, completed: false,
-        altCommands: ['cp /var/log/sys_events.log /tmp/techandes_respaldo'],
-        description: 'Copia el registro dañado a la carpeta de respaldo.',
-        hint: 'Usa "cp /var/log/sys_events.log /tmp/techandes_respaldo/".', mascotRest: 'Copiar antes de tocar nada.',
-        mascotTip: 'cp /var/log/sys_events.log /tmp/techandes_respaldo/', mascotSuccess: 'sys_events.log respaldado.', expectedOutput: '',
+        id: 't101i_s8', command: 'cp /var/log/techandes/auth.log /tmp/techandes_respaldo/', required: true, completed: false,
+        altCommands: ['cp auth.log /tmp/techandes_respaldo/', 'cp /var/log/techandes/auth.log /tmp/techandes_respaldo'],
+        description: 'Respalda el registro de accesos.',
+        hint: 'Usa "cp /var/log/techandes/auth.log /tmp/techandes_respaldo/".', mascotRest: 'Copiar antes de tocar.',
+        mascotTip: 'cp .../auth.log /tmp/techandes_respaldo/', mascotSuccess: 'auth.log en resguardo.', expectedOutput: '',
       },
       {
-        id: 't101_s9', command: 'cp /var/log/auth.log /tmp/techandes_respaldo/', required: true, completed: false,
-        altCommands: ['cp /var/log/auth.log /tmp/techandes_respaldo'],
-        description: 'Copia también el registro de accesos.',
-        hint: 'Usa "cp /var/log/auth.log /tmp/techandes_respaldo/".', mascotRest: 'Los accesos dicen quién entró y cuándo.',
-        mascotTip: 'cp /var/log/auth.log /tmp/techandes_respaldo/', mascotSuccess: 'auth.log respaldado.', expectedOutput: '',
+        id: 't101i_s9', command: 'cp /var/log/techandes/access.log /tmp/techandes_respaldo/', required: true, completed: false,
+        altCommands: ['cp access.log /tmp/techandes_respaldo/', 'cp /var/log/techandes/access.log /tmp/techandes_respaldo'],
+        description: 'Respalda también el registro web.',
+        hint: 'Usa "cp /var/log/techandes/access.log /tmp/techandes_respaldo/".', mascotRest: 'El web log dice dónde entró.',
+        mascotTip: 'cp .../access.log /tmp/techandes_respaldo/', mascotSuccess: 'access.log en resguardo.', expectedOutput: '',
       },
       {
-        id: 't101_s10', command: 'chmod 600 /tmp/techandes_respaldo/sys_events.log', required: true, completed: false,
-        description: 'Datos sensibles: solo tú puedes leer el respaldo.',
-        hint: 'Usa "chmod 600 /tmp/techandes_respaldo/sys_events.log".', mascotRest: '600 = solo el dueño lee y escribe.',
-        mascotTip: 'chmod 600 ...', mascotSuccess: 'Respaldo protegido.', expectedOutput: '',
+        id: 't101i_s10', command: 'chmod 600 /tmp/techandes_respaldo/auth.log', required: true, completed: false,
+        description: 'Protege la evidencia: solo el dueño la lee.',
+        hint: 'Usa "chmod 600 /tmp/techandes_respaldo/auth.log".', mascotRest: '600 = solo el dueño.',
+        mascotTip: 'chmod 600 /tmp/techandes_respaldo/auth.log', mascotSuccess: 'Evidencia protegida.', expectedOutput: '',
       },
       {
-        id: 't101_s11', command: 'chmod 755 /tmp/techandes_respaldo', required: true, completed: false,
-        altCommands: ['chmod 755 /tmp/techandes_respaldo/'],
-        description: 'Carpeta de respaldo navegable solo por los tuyos.',
-        hint: 'Usa "chmod 755 /tmp/techandes_respaldo".', mascotRest: '755 = dueño total, grupo y otros leen y entran.',
-        mascotTip: 'chmod 755 /tmp/techandes_respaldo', mascotSuccess: 'Permisos correctos.', expectedOutput: '',
+        id: 't101i_s11', command: 'echo "Origen del ataque: 198.51.100.42 (fuerza bruta SSH/HTTP)" > /tmp/techandes_respaldo/informe.md', required: true, completed: false,
+        altCommands: ['echo Origen del ataque: 198.51.100.42 (fuerza bruta SSH/HTTP) > /tmp/techandes_respaldo/informe.md'],
+        description: 'Documenta el origen del ataque en un informe.',
+        hint: 'Usa comillas: echo \"Origen...\" > /tmp/techandes_respaldo/informe.md', mascotRest: 'Sin informe, el incidente no ocurrió.',
+        mascotTip: 'echo "Origen del ataque: 198.51.100.42" > informe.md', mascotSuccess: 'Informe escrito.', expectedOutput: '',
       },
       {
-        id: 't101_s12', command: 'whoami', required: true, completed: false,
-        description: 'Confirma bajo qué usuario cerraste el incidente.',
-        hint: 'Escribe "whoami".', mascotRest: 'Siempre firma con tu usuario.',
-        mascotTip: 'whoami', mascotSuccess: 'Incidente resuelto. Volvemos a las misiones: Nivel 5.', expectedOutput: 'estudiante',
+        id: 't101i_s12', command: 'whoami', required: true, completed: false,
+        description: 'Firma el cierre del incidente con tu usuario.',
+        hint: 'Escribe "whoami".', mascotRest: 'El incidente se cierra con nombre y apellido.',
+        mascotTip: 'whoami', mascotSuccess: 'Incidente resuelto. Volvemos a las misiones.', expectedOutput: 'estudiante',
       },
     ],
   };
@@ -944,7 +945,9 @@ export function checkStepCompletion(
       if (allTrayectoDone) {
         const nextTrayecto = level.trayectoId + 1;
         const firstOfNext = levels.find((l) => l.trayectoId === nextTrayecto);
-        if (firstOfNext) {
+        // Candado de fase: el primer nivel de la fase siguiente se
+        // desbloquea con la TAREA PRÁCTICA, no aquí.
+        if (firstOfNext && level.trayectoId === 3) {
           firstOfNext.unlocked = true;
         }
       }
@@ -968,6 +971,11 @@ export function checkStepCompletion(
       && [9, 10, 11, 12].every((id) => byId(id)?.completed)) {
     tarea3.unlocked = true;
   }
+  // Candado de fase: la TAREA desbloquea el primer nivel de la fase siguiente
+  const nivel5 = byId(5);
+  if (tarea1?.completed && nivel5 && !nivel5.unlocked) nivel5.unlocked = true;
+  const nivel9 = byId(9);
+  if (tarea2?.completed && nivel9 && !nivel9.unlocked) nivel9.unlocked = true;
 
   return { stepCompleted: completedStep, levels };
 }
