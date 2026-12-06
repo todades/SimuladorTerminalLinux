@@ -29,13 +29,13 @@ export const ROLE_META: Record<UserRole, {
   },
   administrador: {
     label: 'SuperAdmin', icon: '🛡️', color: '#f97316',
-    description: 'Control global, matriz de relaciones y Modo Dios Total',
+    description: 'Control global, matriz de relaciones y soporte',
     permissions: [
       'simulator:use', 'lessons:read', 'progress:own',
       'progress:all', 'analytics:read', 'sessions:read',
       'messages:send', 'levels:unlock-all',
-      'users:manage', 'roles:assign', 'godmode',
-      'teachers:assign', 'impersonate', 'metrics:global',
+      'users:manage', 'roles:assign',
+      'teachers:assign', 'metrics:global',
     ],
   },
 };
@@ -450,11 +450,14 @@ export function getInbox(email: string): Message[] {
     .sort((a, b) => b.sentAt - a.sentAt);
 }
 
+/** Conversación completa entre un docente y un estudiante (ambas direcciones) */
 export function getThread(teacherEmail: string, studentEmail: string): Message[] {
   const t = teacherEmail.trim().toLowerCase();
   const s = studentEmail.trim().toLowerCase();
   return getMessages()
-    .filter((m) => m.fromEmail === t && m.toEmail === s)
+    .filter((m) =>
+      (m.fromEmail === t && m.toEmail === s) || (m.fromEmail === s && m.toEmail === t),
+    )
     .sort((a, b) => a.sentAt - b.sentAt);
 }
 
@@ -798,43 +801,6 @@ export function isActiveToday(email: string): boolean {
   const DAY = 86400000;
   const now = Date.now();
   return getCommandLog(email).some((e) => now - e.timestamp < DAY);
-}
-
-// ═══ Suplantación de identidad (soporte) ══════════════
-
-const IMPERSONATE_KEY = 'upta_impersonate_v1';
-
-export interface ImpersonationState {
-  adminEmail: string;
-  targetEmail: string;
-  startedAt: number;
-}
-
-export function startImpersonation(adminEmail: string, targetEmail: string): AuthResult {
-  const target = findUserByEmail(targetEmail);
-  if (!target) return { success: false, error: 'Usuario no encontrado.' };
-  if (isRootAdmin(targetEmail)) {
-    return { success: false, error: 'No puedes suplantar la cuenta de administrador.' };
-  }
-  try {
-    localStorage.setItem(IMPERSONATE_KEY, JSON.stringify({
-      adminEmail: adminEmail.trim().toLowerCase(),
-      targetEmail: target.email,
-      startedAt: Date.now(),
-    }));
-  } catch { /* ignore */ }
-  return { success: true, user: target };
-}
-
-export function getImpersonation(): ImpersonationState | null {
-  try {
-    const raw = localStorage.getItem(IMPERSONATE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-
-export function stopImpersonation(): void {
-  localStorage.removeItem(IMPERSONATE_KEY);
 }
 
 // ═══ Administración de usuarios (estudiante / docente) ══
