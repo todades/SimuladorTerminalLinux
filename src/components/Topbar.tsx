@@ -18,6 +18,8 @@ interface TopbarProps {
   role: UserRole;
   accessLabel?: string | null;
   unreadCount?: number;
+  /** Badge del item «Mensajes» (independiente del contador global del rol) */
+  messagesUnread?: number;
   currentView: TopbarView;
   onNavigate: (view: TopbarView) => void;
   onOpenSearch: () => void;
@@ -25,11 +27,11 @@ interface TopbarProps {
 
 const BASE_ITEMS: {
   id: TopbarView; label: string; icon: string; desc: string;
-  perm?: string; onlyRole?: UserRole;
+  perm?: string;
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', desc: 'Resumen de estadísticas y avance' },
   { id: 'mensajes',  label: 'Mensajes',  icon: '📬',
-    desc: 'Mensajes recibidos de tu docente', onlyRole: 'estudiante' },
+    desc: 'Conversaciones con tu equipo' },
   { id: 'perfil',    label: 'Perfil',    icon: '👤', desc: 'Datos de cuenta y contraseña' },
   { id: 'lecciones', label: 'Lecciones', icon: '📚', desc: 'Guía teórica de comandos Linux' },
   { id: 'supervision', label: 'Supervisión', icon: '👨‍🏫',
@@ -40,7 +42,7 @@ const BASE_ITEMS: {
 
 export default function Topbar({
   studentName, studentEmail, role, accessLabel, unreadCount = 0,
-  currentView, onNavigate, onOpenSearch,
+  messagesUnread, currentView, onNavigate, onOpenSearch,
 }: TopbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -61,10 +63,9 @@ export default function Topbar({
     onNavigate(view);
   };
 
-  const items = BASE_ITEMS.filter((i) => {
-    if (i.onlyRole && role !== i.onlyRole) return false;
-    return !i.perm || meta.permissions.includes(i.perm);
-  });
+  const items = BASE_ITEMS.filter(
+    (i) => !i.perm || meta.permissions.includes(i.perm),
+  );
 
   return (
     <header className="h-14 bg-[#0e111a] border-b border-[#1f2430] flex items-center justify-between px-5 shrink-0 z-40">
@@ -170,7 +171,12 @@ export default function Topbar({
                         }`}>
                           {item.label}
                         </p>
-                        {(item.id === 'mensajes' || item.id === 'admin') && unreadCount > 0 && (
+                        {item.id === 'mensajes' && (messagesUnread ?? unreadCount) > 0 && (
+                          <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#22c55e] text-white text-[9px] font-bold font-ui flex items-center justify-center">
+                            {messagesUnread ?? unreadCount}
+                          </span>
+                        )}
+                        {item.id === 'admin' && unreadCount > 0 && (
                           <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#22c55e] text-white text-[9px] font-bold font-ui flex items-center justify-center">
                             {unreadCount}
                           </span>
