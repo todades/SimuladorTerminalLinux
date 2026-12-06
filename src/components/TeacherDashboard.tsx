@@ -6,7 +6,7 @@
 import { useState, useMemo } from 'react';
 import {
   RegisteredUser, getStudentsByTeacher, getCommandLog, getSessions,
-  sendMessage, getThread, Message, TRAYECTO_META,
+  sendMessage, getThread, Message, TRAYECTO_META, markAllRead,
 } from '../engine/authEngine';
 import { MissionLevel, createDefaultLevels, calculateProgress, mergeWithDefaultLevels } from '../engine/progressEngine';
 import { playSound } from '../utils/soundSynth';
@@ -65,6 +65,8 @@ export default function TeacherDashboard({ teacher }: TeacherDashboardProps) {
 
   const openComposer = (u: RegisteredUser) => {
     setMsgTarget(u);
+    // Al abrir la conversación se marcan como leídos los mensajes del estudiante
+    markAllRead(teacher.email);
     setThread(getThread(teacher.email, u.email));
     setSubject(''); setBody(''); setSendMsg(null);
     playSound('click');
@@ -204,12 +206,6 @@ const matchesTeacher = (s: RegisteredUser & { section_id?: number | null }) => {
             </div>
           </div>
 
-          <div className="mt-4 bg-[#f97316]/10 border border-[#f97316]/30 rounded-xl px-4 py-2.5">
-            <p className="text-[11px] text-[#f97316] font-body leading-snug">
-              🔓 <strong>Modo Dios docente:</strong> todos los niveles del simulador están
-              desbloqueados para que puedas inspeccionar o demostrar cualquier ejercicio.
-            </p>
-          </div>
         </div>
 
         {/* KPIs del curso */}
@@ -446,9 +442,16 @@ const matchesTeacher = (s: RegisteredUser & { section_id?: number | null }) => {
                 <p className="text-[9px] text-[#64748b] uppercase tracking-wider font-body">
                   Mensajes anteriores ({thread.length})
                 </p>
-                {thread.map((m) => (
+                {thread.map((m) => {
+                  const mine = m.fromEmail === teacher.email;
+                  return (
                   <div key={m.id} className="bg-[#13161f] rounded-xl p-2.5 border border-[#1f2430]">
                     <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-ui shrink-0 ${
+                        mine ? 'bg-[#22c55e]/15 text-[#22c55e]' : 'bg-[#6366f1]/15 text-[#a5b4fc]'
+                      }`}>
+                        {mine ? 'Tú' : m.fromName}
+                      </span>
                       <p className="text-[11px] font-semibold text-white font-ui truncate flex-1">
                         {m.subject}
                       </p>
@@ -464,7 +467,8 @@ const matchesTeacher = (s: RegisteredUser & { section_id?: number | null }) => {
                         day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 

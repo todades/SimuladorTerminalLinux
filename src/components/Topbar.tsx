@@ -27,7 +27,6 @@ const BASE_ITEMS: {
   id: TopbarView; label: string; icon: string; desc: string;
   perm?: string; onlyRole?: UserRole;
 }[] = [
-  { id: 'simulador', label: 'Simulador', icon: '🖥️', desc: 'Entorno de la máquina virtual' },
   { id: 'dashboard', label: 'Dashboard', icon: '📊', desc: 'Resumen de estadísticas y avance' },
   { id: 'mensajes',  label: 'Mensajes',  icon: '📬',
     desc: 'Mensajes recibidos de tu docente', onlyRole: 'estudiante' },
@@ -36,7 +35,7 @@ const BASE_ITEMS: {
   { id: 'supervision', label: 'Supervisión', icon: '👨‍🏫',
     desc: 'Métricas, progreso y mensajería', perm: 'analytics:read' },
   { id: 'admin', label: 'Administración', icon: '🛡️',
-    desc: 'Solicitudes, usuarios y Modo Dios', perm: 'users:manage' },
+    desc: 'Solicitudes, usuarios y accesos', perm: 'users:manage' },
 ];
 
 export default function Topbar({
