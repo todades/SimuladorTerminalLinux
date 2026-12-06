@@ -3,6 +3,8 @@
 // Motor de misiones gamificado con feedback de mascota
 // ============================================================
 
+import { SCENARIO_VALIDATORS, StepValidationContext } from './scenarioValidators';
+
 export type TrayectoId = 1 | 2 | 3;
 
 export interface MissionStep {
@@ -17,6 +19,11 @@ export interface MissionStep {
   mascotTip?: string;       // mensaje de pista (error / 30s inactivo)
   mascotSuccess?: string;   // mensaje de éxito (m-jump)
   expectedOutput?: string;  // fragmento de salida esperada
+  /** Clave en SCENARIO_VALIDATORS: aprueba por ESTADO del VFS o bitácora,
+   *  no por la cadena tecleada. Para exámenes sin comandos visibles. */
+  validation?: string;
+  /** true → el panel muestra solo el objetivo, esconde el comando literal. */
+  hideCommand?: boolean;
 }
 
 export interface MissionLevel {
@@ -560,6 +567,8 @@ export function createDefaultTrayectos(): Trayecto[] {
 // cada fase. Al terminar, la app devuelve al estudiante a las
 // misiones normales en el siguiente nivel.
 //   · TAREA 101 · Básico   (id 101): al completar Niveles 1–4
+//     Práctica EXAMEN: Auditoría de Seguridad UPTA (UPTA-SRV-AUDIT),
+//     comandos ocultos; se valida por estado del VFS.
 //   · TAREA 102 · Intermedio (id 102): al completar Niveles 5–8
 //   · TAREA 103 · Avanzado (id 103): al completar Niveles 9–12
 // ═══════════════════════════════════════════════════════════
@@ -573,7 +582,7 @@ export interface PracticeScenario {
 }
 
 export const PRACTICE_SCENARIOS: Record<number, PracticeScenario> = {
-  101: { host: 'techandes-srv01', title: 'TechAndes · SRV-01', badge: 'CASO REAL · TECHANDES · PRODUCCIÓN', cwd: '/var/log/techandes' },
+  101: { host: 'upta-srv-audit', title: 'Auditoría de Seguridad UPTA', badge: 'EVALUACIÓN · UPTA-SRV-AUDIT', cwd: '/home/estudiante' },
   102: { host: 'fortiguard-noc',  title: 'FortiGuard SOC · NOC-2', badge: 'CASO REAL · FORTIGUARD SOC · GUARDIA', cwd: '/srv/compartido' },
   103: { host: 'fortweb-01',      title: 'FortiGuard · SRV-WEB-01', badge: 'CASO REAL · FORTIGUARD · SRV-WEB-01', cwd: '/var/log/nginx' },
 };
@@ -583,92 +592,75 @@ export function getScenarioForLevel(levelId?: number | null): PracticeScenario |
   return PRACTICE_SCENARIOS[levelId] ?? null;
 }
 
-function tarea1TechAndes(): MissionLevel {
+function tarea1AuditoriaUPTA(): MissionLevel {
+  // Examen práctico «Auditoría de Seguridad UPTA» (UPTA-SRV-AUDIT).
+  // El estudiante NO ve los comandos: cada paso se valida por el
+  // estado real del VFS o por la bitácora de comandos (commandLog),
+  // así que funciona con rutas relativas o absolutas.
+  const H = { hideCommand: true } as const;
   return {
     id: 101, trayectoId: 1,
-    name: 'TAREA PRÁCTICA · Básico: Incidente en TechAndes',
-    description: 'Caso real: el servidor reporta accesos anómalos desde la madrugada.',
+    name: 'TAREA PRÁCTICA · Básico: Auditoría de Seguridad UPTA',
+    description: 'Auditoría de seguridad: evidencia los eventos críticos y depura los accesos. Sin comandos a la vista.',
     unlocked: false, completed: false,
     steps: [
       {
-        id: 't101i_s1', command: 'pwd', required: true, completed: false,
-        description: 'Confirma tu sede: /var/log/techandes.',
-        hint: 'Escribe "pwd".', mascotRest: 'Ubicarse primero. Siempre.',
-        mascotTip: 'pwd', mascotSuccess: 'Ubicado.', expectedOutput: '/var/log/techandes',
+        id: 't101a_s1', command: 'whoami && pwd', required: true, completed: false,
+        validation: 'audit_whoami_pwd', ...H,
+        description: 'Confirma tu identidad de usuario y verifica tu ubicación actual en el sistema.',
+        hint: 'Piensa: ¿quién eres? y ¿dónde estás parado?',
+        mascotRest: 'Todo auditante se identifica primero.',
+        mascotTip: 'Hay un comando para tu nombre de usuario y otro para tu ubicación.',
+        mascotSuccess: 'Identificado. Arrancamos la auditoría.',
       },
       {
-        id: 't101i_s2', command: 'ls -la', required: true, completed: false,
-        altCommands: ['ls -al'],
-        description: 'Inventario del incidente: auth.log, access.log, error.log.',
-        hint: 'Usa "ls -la".', mascotRest: 'Todo lo que hay que auditar está aquí.',
-        mascotTip: 'ls -la', mascotSuccess: 'Inventario del caso.', expectedOutput: 'auth.log',
+        id: 't101a_s2', command: 'ls -la /var/log', required: true, completed: false,
+        validation: 'audit_ls_varlog', ...H,
+        description: 'Inspecciona el contenido completo (incluyendo archivos ocultos) del directorio /var/log.',
+        hint: 'Los ocultos empiezan por punto; necesitas verlos todos junto con sus permisos.',
+        mascotRest: 'Un inventario completo: todo, con permisos a la vista.',
+        mascotTip: 'Dos banderas: la que muestra detalles y la que muestra ocultos.',
+        mascotSuccess: 'Inventario completo. El log está donde lo esperábamos.',
       },
       {
-        id: 't101i_s3', command: 'tail -n 20 /var/log/techandes/auth.log', required: true, completed: false,
-        altCommands: ['tail -n 20 auth.log'],
-        description: 'Lee los últimos accesos al sistema.',
-        hint: 'Usa "tail -n 20 auth.log".', mascotRest: 'Los rastros están al final del log.',
-        mascotTip: 'tail -n 20 auth.log', mascotSuccess: 'Accesos leídos.', expectedOutput: 'Failed',
+        id: 't101a_s3', command: 'grep CRITICAL /var/log/server.log > /home/estudiante/criticos.txt',
+        required: true, completed: false,
+        validation: 'audit_criticos_file', ...H,
+        description: 'Extrae todas las líneas que contengan la palabra CRITICAL de /var/log/server.log y guárdalas en /home/estudiante/criticos.txt.',
+        hint: 'Un filtro de texto selecciona las líneas; un ángulo desvía la salida a un archivo.',
+        mascotRest: 'La palabra clave es CRITICAL. Solo esas líneas te interesan.',
+        mascotTip: 'grep encuentra la palabra; el signo > escribe el resultado en un archivo sin mostrarlo.',
+        mascotSuccess: 'Los 5 eventos críticos, aislados.',
       },
       {
-        id: 't101i_s4', command: 'grep -i "failed" /var/log/techandes/auth.log | tail -n 10', required: true, completed: false,
-        altCommands: ['grep -i failed /var/log/techandes/auth.log | tail -n 10', 'grep -i "failed" auth.log | tail -n 10'],
-        description: 'Aísla los intentos de acceso fallidos.',
-        hint: 'Usa "grep -i \"failed\" auth.log | tail -n 10".', mascotRest: '-i ignora mayúsculas. Busca "failed".',
-        mascotTip: 'grep -i "failed" auth.log | tail -n 10', mascotSuccess: 'Intentos fallidos aislados.', expectedOutput: 'Failed',
+        id: 't101a_s4', command: 'cat accesos_raw.txt | sort | uniq > accesos_limpios.txt',
+        required: true, completed: false,
+        validation: 'audit_accesos_limpios', ...H,
+        description: 'Procesa el archivo accesos_raw.txt para ordenarlo alfabéticamente, eliminar los duplicados y guardar la lista limpia en accesos_limpios.txt.',
+        hint: 'Encadena: lectura, orden alfabético y luego la que elimina repetidos. Al final, guarda el resultado.',
+        mascotRest: 'Primero ordena (los repetidos deben quedar juntos), después deduplica.',
+        mascotTip: 'Un tubo | une dos comandos; sort ordena, uniq descarta repetidos consecutivos.',
+        mascotSuccess: 'Accesos limpios: ordenados y sin duplicados.',
       },
       {
-        id: 't101i_s5', command: 'grep "198.51.100.42" /var/log/techandes/access.log', required: true, completed: false,
-        altCommands: ['grep 198.51.100.42 /var/log/techandes/access.log', 'grep "198.51.100.42" access.log'],
-        description: 'Localiza todo lo que hizo la IP sospechosa en el servidor web.',
-        hint: 'Usa "grep \"198.51.100.42\" access.log".', mascotRest: 'Una IP, todo su historial.',
-        mascotTip: 'grep "198.51.100.42" access.log', mascotSuccess: 'IP sospechosa identificada.', expectedOutput: '198.51.100.42',
+        id: 't101a_s5', command: 'mkdir -p evidencia/final && cp criticos.txt accesos_limpios.txt evidencia/final/ && chmod 600 evidencia/final/criticos.txt evidencia/final/accesos_limpios.txt',
+        required: true, completed: false,
+        validation: 'audit_evidencia_final', ...H,
+        description: 'Crea la ruta de directorios evidencia/final dentro de tu carpeta personal, copia allí dentro criticos.txt y accesos_limpios.txt, y restringe los permisos de ambos archivos copia para que solo el propietario pueda leerlos y escribirlos.',
+        hint: 'Una ruta con varios niveles de una sola vez, copia dos archivos, y permisos 600 (solo dueño: leer y escribir).',
+        mascotRest: 'La evidencia no pasea en el home: va a evidencia/final, cerrada con llave.',
+        mascotTip: 'mkdir -p crea carpetas anidadas; 600 = propietario lee y escribe, nadie más.',
+        mascotSuccess: 'Evidencia resguardada con permisos mínimos.',
       },
       {
-        id: 't101i_s6', command: 'cat /etc/nginx/nginx.conf', required: true, completed: false,
-        altCommands: ['cat nginx.conf'],
-        description: 'Revisa la configuración que el atacante intentaba explotar.',
-        hint: 'Usa "cat /etc/nginx/nginx.conf".', mascotRest: 'El objetivo del ataque: el vhost de nginx.',
-        mascotTip: 'cat /etc/nginx/nginx.conf', mascotSuccess: 'Objetivo del ataque visible.', expectedOutput: 'listen',
-      },
-      {
-        id: 't101i_s7', command: 'mkdir -p /tmp/techandes_respaldo', required: true, completed: false,
-        description: 'Carpeta de evidencia del incidente.',
-        hint: 'Usa "mkdir -p /tmp/techandes_respaldo".', mascotRest: 'Evidencia siempre en su propia carpeta.',
-        mascotTip: 'mkdir -p /tmp/techandes_respaldo', mascotSuccess: 'Carpeta de evidencia lista.', expectedOutput: '/tmp/techandes_respaldo',
-      },
-      {
-        id: 't101i_s8', command: 'cp /var/log/techandes/auth.log /tmp/techandes_respaldo/', required: true, completed: false,
-        altCommands: ['cp auth.log /tmp/techandes_respaldo/', 'cp /var/log/techandes/auth.log /tmp/techandes_respaldo'],
-        description: 'Respalda el registro de accesos.',
-        hint: 'Usa "cp /var/log/techandes/auth.log /tmp/techandes_respaldo/".', mascotRest: 'Copiar antes de tocar.',
-        mascotTip: 'cp .../auth.log /tmp/techandes_respaldo/', mascotSuccess: 'auth.log en resguardo.', expectedOutput: '',
-      },
-      {
-        id: 't101i_s9', command: 'cp /var/log/techandes/access.log /tmp/techandes_respaldo/', required: true, completed: false,
-        altCommands: ['cp access.log /tmp/techandes_respaldo/', 'cp /var/log/techandes/access.log /tmp/techandes_respaldo'],
-        description: 'Respalda también el registro web.',
-        hint: 'Usa "cp /var/log/techandes/access.log /tmp/techandes_respaldo/".', mascotRest: 'El web log dice dónde entró.',
-        mascotTip: 'cp .../access.log /tmp/techandes_respaldo/', mascotSuccess: 'access.log en resguardo.', expectedOutput: '',
-      },
-      {
-        id: 't101i_s10', command: 'chmod 600 /tmp/techandes_respaldo/auth.log', required: true, completed: false,
-        description: 'Protege la evidencia: solo el dueño la lee.',
-        hint: 'Usa "chmod 600 /tmp/techandes_respaldo/auth.log".', mascotRest: '600 = solo el dueño.',
-        mascotTip: 'chmod 600 /tmp/techandes_respaldo/auth.log', mascotSuccess: 'Evidencia protegida.', expectedOutput: '',
-      },
-      {
-        id: 't101i_s11', command: 'echo "Origen del ataque: 198.51.100.42 (fuerza bruta SSH/HTTP)" > /tmp/techandes_respaldo/informe.md', required: true, completed: false,
-        altCommands: ['echo Origen del ataque: 198.51.100.42 (fuerza bruta SSH/HTTP) > /tmp/techandes_respaldo/informe.md'],
-        description: 'Documenta el origen del ataque en un informe.',
-        hint: 'Usa comillas: echo \"Origen...\" > /tmp/techandes_respaldo/informe.md', mascotRest: 'Sin informe, el incidente no ocurrió.',
-        mascotTip: 'echo "Origen del ataque: 198.51.100.42" > informe.md', mascotSuccess: 'Informe escrito.', expectedOutput: '',
-      },
-      {
-        id: 't101i_s12', command: 'whoami', required: true, completed: false,
-        description: 'Firma el cierre del incidente con tu usuario.',
-        hint: 'Escribe "whoami".', mascotRest: 'El incidente se cierra con nombre y apellido.',
-        mascotTip: 'whoami', mascotSuccess: 'Incidente resuelto. Volvemos a las misiones.', expectedOutput: 'estudiante',
+        id: 't101a_s6', command: 'echo "Verificado por estudiante" >> /home/estudiante/evidencia/final/criticos.txt',
+        required: true, completed: false,
+        validation: 'audit_firma', ...H,
+        description: 'Agrega al final del archivo /home/estudiante/evidencia/final/criticos.txt (sin sobrescribir su contenido) el texto exacto: Verificado por estudiante.',
+        hint: 'Un solo ángulo sobrescribe; doble ángulo añade al final conservando lo existente.',
+        mascotRest: 'La firma va AL FINAL. Nada de borrar lo anterior.',
+        mascotTip: '>> añade; > reemplaza todo. El texto exacto importa.',
+        mascotSuccess: 'Auditoría firmada y sellada. Excelente trabajo.',
       },
     ],
   };
@@ -845,7 +837,7 @@ function tarea3FortiGuardWeb(): MissionLevel {
 
 /** Las tres tareas prácticas de campo (una por fase) */
 export function createTareaLevels(): MissionLevel[] {
-  return [tarea1TechAndes(), tarea2FortiGuard(), tarea3FortiGuardWeb()];
+  return [tarea1AuditoriaUPTA(), tarea2FortiGuard(), tarea3FortiGuardWeb()];
 }
 
 // ─── Backward compatibility ─────────────────────────────
@@ -861,7 +853,14 @@ export interface MissionLevel {
 }
 
 export function createDefaultLevels(): MissionLevel[] {
-  return [...createDefaultTrayectos().flatMap((t) => t.levels), ...createTareaLevels()];
+  // La TAREA de cada fase queda INTERCALADA antes del nivel que desbloquea:
+  // al terminarla, el siguiente nivel aparece DEBAJO de la tarjeta de
+  // práctica y el estudiante no tiene que subir hasta arriba del panel.
+  const base = createDefaultTrayectos().flatMap((t) => t.levels);
+  const byId = new Map(base.map((l) => [l.id, l]));
+  const tareas = new Map(createTareaLevels().map((t) => [t.id, t]));
+  const order = [1, 2, 3, 4, 101, 5, 6, 7, 8, 102, 9, 10, 11, 12, 103];
+  return order.map((id) => (id >= 100 ? tareas.get(id)! : byId.get(id)!));
 }
 
 /**
@@ -875,6 +874,19 @@ export function mergeWithDefaultLevels(saved: MissionLevel[]): MissionLevel[] {
   return defaults.map((d) => {
     const s = byId.get(d.id);
     if (!s) return d;
+    // Migración: quien YA superó la práctica TechAndes (t101i_*) conserva
+    // la TAREA 101 como superada en la nueva Auditoría de Seguridad UPTA.
+    if (d.id === 101 && s.steps?.length) {
+      const legacy = s.steps.filter((sp) => sp.id.startsWith('t101i_'));
+      if (legacy.length > 0 && legacy.every((sp) => sp.completed)) {
+        return {
+          ...d,
+          unlocked: true,
+          completed: true,
+          steps: d.steps.map((step) => ({ ...step, completed: true })),
+        };
+      }
+    }
     return {
       ...d,
       unlocked: Boolean(s.unlocked) || d.unlocked,
@@ -905,6 +917,7 @@ export function calculateProgress(levels: MissionLevel[]): number {
 export function checkStepCompletion(
   levels: MissionLevel[],
   userInput: string,
+  ctx?: StepValidationContext,
 ): { stepCompleted: MissionStep | null; levels: MissionLevel[] } {
   const cleanInput = userInput.trim();
   let completedStep: MissionStep | null = null as MissionStep | null;
@@ -913,6 +926,16 @@ export function checkStepCompletion(
     if (!level.unlocked) continue;
     for (const step of level.steps) {
       if (step.completed) continue;
+      // Pasos de examen (comandos ocultos): aprueban por ESTADO del VFS
+      // o por la bitácora de comandos, no por la cadena tecleada.
+      if (step.validation) {
+        const validator = SCENARIO_VALIDATORS[step.validation];
+        if (ctx && validator && validator(ctx)) {
+          step.completed = true;
+          completedStep = step;
+        }
+        continue;
+      }
       const normalizedInput = cleanInput.replace(/\s+/g, ' ').toLowerCase();
       const normalizedCmd = step.command.replace(/\s+/g, ' ').toLowerCase();
       const altMatch = (step.altCommands || []).some(

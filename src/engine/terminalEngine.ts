@@ -39,6 +39,8 @@ export interface CommandLogEntry {
   command: string;
   exitCode: number;
   at: number;
+  /** Directorio de trabajo al ejecutar (para validar por estado). */
+  cwd?: string;
 }
 
 export interface TerminalState {
@@ -1191,12 +1193,22 @@ function execStage(args: string[], ctx: ExecCtx): StageResult {
     // ─── chmod ───────────────────────────────────────
     case 'chmod': {
       const modeArg = rest[0];
-      const targetArg = rest[1];
-      if (!modeArg || !targetArg) return err('chmod: falta operando');
-      const resolved = resolveLabPath(vfs, cwd, targetArg);
-      if (!resolved.node) return err(`chmod: no se puede acceder a '${targetArg}': No existe el fichero o el directorio`);
-      if (!applyChmod(resolved.node, modeArg)) return err(`chmod: modo inválido '${modeArg}'`);
-      resolved.node.userCreated = true;
+      const targets = rest.slice(1);
+      if (!modeArg || targets.length === 0) return err('chmod: falta operando');
+      const failures: string[] = [];
+      for (const targetArg of targets) {
+        const resolved = resolveLabPath(vfs, cwd, targetArg);
+        if (!resolved.node) {
+          failures.push(`chmod: no se puede acceder a '${targetArg}': No existe el fichero o el directorio`);
+          continue;
+        }
+        if (!applyChmod(resolved.node, modeArg)) {
+          failures.push(`chmod: modo inválido '${modeArg}'`);
+          continue;
+        }
+        resolved.node.userCreated = true;
+      }
+      if (failures.length > 0) return err(failures.join('\n'));
       return { lines: [] };
     }
 

@@ -556,6 +556,54 @@ export function buildBaseVFS(): VFSNode {
     });
   }
 
+  // ─── ESCENARIO «AUDITORÍA DE SEGURIDAD UPTA» (tarea 101) ───
+  // server.log: ~25 líneas (INFO/WARNING) con exactamente 5 CRITICAL.
+  const serverLog = [
+    'Dec 10 08:01:12 upta-audit sshd[2201]: INFO Accepted password for estudiante from 192.168.1.15 port 51432 ssh2',
+    'Dec 10 08:03:44 upta-audit nginx[2310]: WARNING upstream timed out (110: Connection timed out) while reading response header',
+    'Dec 10 08:05:31 upta-audit app[2401]: INFO connection pool healthy (8/50 active)',
+    'Dec 10 08:07:58 upta-audit kernel: WARNING CPU temperature above threshold (72C)',
+    'Dec 10 08:09:12 upta-audit auth: CRITICAL Failed password for root from 203.0.113.99 port 60101 ssh2 (attempt 12)',
+    'Dec 10 08:11:47 upta-audit db[2510]: CRITICAL database connection refused for user auditor (too many connections)',
+    'Dec 10 08:14:02 upta-audit nginx[2310]: INFO 192.168.1.21 - - "GET /health HTTP/1.1" 200 12',
+    'Dec 10 08:16:30 upta-audit app[2401]: WARNING disk usage above 80% on /var (82%)',
+    'Dec 10 08:18:55 upta-audit auth: CRITICAL intrusion detected: brute force signature matched from 203.0.113.99',
+    'Dec 10 08:20:17 upta-audit cron[2602]: INFO job backup_daily completed in 14.2s',
+    'Dec 10 08:22:41 upta-audit db[2510]: WARNING slow query (1842ms) on table facturas',
+    'Dec 10 08:25:09 upta-audit nginx[2310]: INFO 192.168.1.34 - - "GET /index.html HTTP/1.1" 200 438',
+    'Dec 10 08:27:33 upta-audit kernel: CRITICAL segfault at 0000000000000040 in data_pump[2615]',
+    'Dec 10 08:29:58 upta-audit auth: INFO session closed for estudiante (duration 17m)',
+    'Dec 10 08:31:20 upta-audit app[2401]: INFO cache refresh completed (entries: 1240)',
+    'Dec 10 08:33:49 upta-audit auth: CRITICAL invalid user admin from 198.51.100.7 port 52213 ssh2 - blocked by policy',
+    'Dec 10 08:36:15 upta-audit nginx[2310]: WARNING client closed connection before response completed',
+    'Dec 10 08:38:41 upta-audit db[2510]: INFO checkpoint completed: wrote 412 buffers',
+    'Dec 10 08:41:06 upta-audit cron[2602]: INFO job logrotate completed in 0.8s',
+    'Dec 10 08:43:29 upta-audit kernel: WARNING thermal zone throttling detected',
+    'Dec 10 08:45:52 upta-audit app[2401]: INFO health check OK (uptime 14d 03:12)',
+    'Dec 10 08:48:18 upta-audit sshd[2201]: INFO Accepted publickey for docente from 192.168.1.44 port 53111 ssh2',
+    'Dec 10 08:51:03 upta-audit nginx[2310]: INFO 192.168.1.21 - - "GET /reportes HTTP/1.1" 200 1204',
+    'Dec 10 08:53:36 upta-audit db[2510]: WARNING table fullscan en reportes_2026 (rows: 184220)',
+    'Dec 10 08:56:21 upta-audit app[2401]: INFO request batch processed (jobs: 36, errors: 0)',
+  ].join('\n');
+  root.children!.get('var')!.children!.get('log')!.children!.set('server.log', {
+    type: 'file', name: 'server.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: serverLog.length,
+    content: serverLog, modified: now,
+  });
+
+  // accesos_raw.txt: ~15 nombres desordenados con duplicados.
+  const accesosRaw = [
+    'carlos', 'ana', 'admin', 'pedro', 'ana',
+    'admin', 'lucia', 'carlos', 'maria', 'admin',
+    'pedro', 'sofia', 'ana', 'carlos', 'mateo',
+  ].join('\n');
+  const estudianteHome = root.children!.get('home')!.children!.get('estudiante')!;
+  estudianteHome.children!.set('accesos_raw.txt', {
+    type: 'file', name: 'accesos_raw.txt', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'estudiante', size: accesosRaw.length,
+    content: accesosRaw, modified: now,
+  });
+
   return root;
 }
 
