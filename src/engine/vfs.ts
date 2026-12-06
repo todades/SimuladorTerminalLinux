@@ -336,6 +336,123 @@ export function buildBaseVFS(): VFSNode {
     content: syslogTxt, modified: now,
   });
 
+  // ─── ESCENARIOS DE TAREAS PRÁCTICAS ──────────────
+  // /var/log/techandes/ (TAREA Básico: fuerza bruta en madrugada)
+  const techandesDir = ensureDir(varLogDir, 'techandes', 'root', 'adm');
+  const techandesAuth = [
+    'Dec  5 01:58:03 TechAndes sshd[10091]: Server listening on 0.0.0.0 port 22.',
+    'Dec  5 02:11:47 TechAndes sshd[10482]: Accepted password for estudiante from 192.168.1.50 port 51120 ssh2',
+    'Dec  5 02:14:52 TechAndes sshd[10482]: Failed password for invalid user admin from 198.51.100.42 port 49283 ssh2',
+    'Dec  5 02:14:53 TechAndes sshd[10482]: Failed password for invalid user admin from 198.51.100.42 port 49284 ssh2',
+    'Dec  5 02:15:05 TechAndes sshd[10482]: Failed password for invalid user root from 198.51.100.42 port 49512 ssh2',
+    'Dec  5 02:15:19 TechAndes sshd[10482]: Failed password for invalid user admin from 198.51.100.42 port 49502 ssh2',
+    'Dec  5 02:15:31 TechAndes sshd[10482]: Failed password for invalid user oracle from 198.51.100.42 port 49504 ssh2',
+    'Dec  5 02:15:47 TechAndes sshd[10482]: Failed password for invalid user user from 198.51.100.42 port 49510 ssh2',
+    'Dec  5 02:16:02 TechAndes sshd[10482]: Failed password for invalid user test from 198.51.100.42 port 49514 ssh2',
+    'Dec  5 02:16:10 TechAndes sshd[10482]: Failed password for invalid user postgres from 198.51.100.42 port 49518 ssh2',
+    'Dec  5 02:16:24 TechAndes sshd[10482]: Failed password for invalid user root from 198.51.100.42 port 49520 ssh2',
+    'Dec  5 02:16:41 TechAndes sshd[10482]: Failed password for invalid user admin from 198.51.100.42 port 49522 ssh2',
+    'Dec  5 02:17:03 TechAndes sshd[10482]: Failed password for invalid user ubuntu from 198.51.100.42 port 49526 ssh2',
+    'Dec  5 02:17:29 TechAndes sshd[10482]: Failed password for invalid user root from 198.51.100.42 port 49530 ssh2',
+    'Dec  5 02:18:11 TechAndes sshd[10482]: Failed password for invalid user admin from 198.51.100.42 port 49534 ssh2',
+    'Dec  5 02:19:45 TechAndes su[10577]: Successful su for estudiante by root',
+    'Dec  5 02:20:02 TechAndes sshd[10601]: Disconnected from 198.51.100.42 port 49534',
+    'Dec  5 02:21:37 TechAndes sshd[10482]: Failed password for invalid user admin from 203.0.113.7 port 51101 ssh2',
+    'Dec  5 02:22:05 TechAndes sshd[10496]: Failed password for invalid user root from 198.51.100.42 port 49540 ssh2',
+    'Dec  5 02:22:31 TechAndes sshd[10496]: Failed password for invalid user admin from 198.51.100.42 port 49544 ssh2',
+    'Dec  5 02:23:12 TechAndes sshd[10496]: Failed password for invalid user oracle from 198.51.100.42 port 49548 ssh2',
+    'Dec  5 02:23:47 TechAndes sshd[10496]: Failed password for invalid user test from 198.51.100.42 port 49552 ssh2',
+    'Dec  5 02:24:19 TechAndes sshd[10496]: Failed password for invalid user postgres from 198.51.100.42 port 49556 ssh2',
+  ].join('\n');
+  techandesDir.children!.set('auth.log', {
+    type: 'file', name: 'auth.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: techandesAuth.length,
+    content: techandesAuth, modified: now,
+  });
+  const techandesAccess = [
+    '192.168.1.50 - - [05/Dec/2026:02:10:01] "GET / HTTP/1.1" 200 1512',
+    '192.168.1.50 - - [05/Dec/2026:02:10:15] "GET /assets/app.js HTTP/1.1" 200 88420',
+    '198.51.100.42 - - [05/Dec/2026:02:14:59] "POST /wp-login.php HTTP/1.1" 401 342',
+    '198.51.100.42 - - [05/Dec/2026:02:15:01] "POST /wp-login.php HTTP/1.1" 401 342',
+    '198.51.100.42 - - [05/Dec/2026:02:15:45] "POST /admin/login.php HTTP/1.1" 401 401',
+    '198.51.100.42 - - [05/Dec/2026:02:16:30] "POST /wp-login.php HTTP/1.1" 404 182',
+    '198.51.100.42 - - [05/Dec/2026:02:17:12] "POST /wp-login.php HTTP/1.1" 404 182',
+    '192.168.1.50 - - [05/Dec/2026:02:18:02] "GET /soporte HTTP/1.1" 200 6420',
+    '198.51.100.42 - - [05/Dec/2026:02:18:58] "POST /xmlrpc.php HTTP/1.1" 404 182',
+    '198.51.100.42 - - [05/Dec/2026:02:20:14] "POST /wp-login.php HTTP/1.1" 401 342',
+  ].join('\n');
+  techandesDir.children!.set('access.log', {
+    type: 'file', name: 'access.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: techandesAccess.length,
+    content: techandesAccess, modified: now,
+  });
+  const techandesError = [
+    '2026/12/05 02:14:58 [error] 10511#10511: *412 open() "/var/www/html/wp-login.php" failed (2: No such file or directory)',
+    '2026/12/05 02:15:32 [error] 10511#10511: *418 connect() to unix:/run/php-fpm.sock failed (111: Connection refused)',
+    '2026/12/05 02:18:12 [error] 10511#10511: *433 access forbidden by rule, client: 198.51.100.42, server: techandes.example.com',
+    '2026/12/05 02:20:15 [crit] 10511#10511: *441 burst of requests from 198.51.100.42 exceeded limit_req zone',
+  ].join('\n');
+  techandesDir.children!.set('error.log', {
+    type: 'file', name: 'error.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: techandesError.length,
+    content: techandesError, modified: now,
+  });
+
+  // /var/log/fortiguard/alerts.log (TAREA Intermedio: minero en el nodo web)
+  const fortiguardDir = ensureDir(varLogDir, 'fortiguard', 'root', 'adm');
+  const fortiguardAlerts = [
+    'ALERTA SOC 02:12:04 · CPU 97.3% durante 47m en proceso: python crypto_minero.py',
+    'ALERTA SOC 02:12:05 · Proceso crypto_minero.py pertenece al usuario www-data (compromiso probable)',
+    'ALERTA SOC 02:12:31 · Conexión saliente a pool de minería 203.0.113.66:3333',
+    'ALERTA SOC 02:13:58 · /srv/compartido con permisos 777 detectado en auditoría',
+    'INFO    SOC 02:14:10 · Proceso 4477 lanzado fuera del horario laboral (02:12)',
+    'INFO    SOC 02:14:40 · La tarea de respaldo nocturna falló: disco con 58% de uso',
+  ].join('\n');
+  fortiguardDir.children!.set('alerts.log', {
+    type: 'file', name: 'alerts.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: fortiguardAlerts.length,
+    content: fortiguardAlerts, modified: now,
+  });
+
+  // /srv/compartido/soc_alertas.log (TAREA Intermedio)
+  const socAlertas = [
+    '02:12:04 ALERTA · Proceso PID 4477 (python crypto_minero.py) usando 97% CPU',
+    '02:12:31 ALERTA · Exfiltración sospechosa hacia 203.0.113.66:3333',
+    '02:13:58 AUDIT  · nomina_2026.csv con permisos -rwxrwxrwx (todo el mundo escribe)',
+    '02:14:40 AVISO  · Alta pendiente del auditor externo (auditor_jr)',
+  ].join('\n');
+  compartidoDir.children!.set('soc_alertas.log', {
+    type: 'file', name: 'soc_alertas.log', permissions: '-rw-r--r--',
+    owner: 'estudiante', group: 'estudiante', size: socAlertas.length,
+    content: socAlertas, modified: now,
+  });
+
+  // /var/log/nginx/ (TAREA Avanzado: caída del servicio web)
+  const nginxLogDir = ensureDir(varLogDir, 'nginx', 'root', 'adm');
+  const nginxAccess = [
+    '192.168.1.50 - - [05/Dec/2026:02:30:01] "GET / HTTP/1.1" 200 1840',
+    '192.168.1.50 - - [05/Dec/2026:02:31:44] "GET /estado HTTP/1.1" 200 322',
+    '198.51.100.42 - - [05/Dec/2026:02:40:11] "GET /admin HTTP/1.1" 404 182',
+    '198.51.100.42 - - [05/Dec/2026:02:41:20] "GET /admin HTTP/1.1" 404 182',
+    '192.168.1.50 - - [05/Dec/2026:02:45:02] "GET / HTTP/1.1" 502 153',
+  ].join('\n');
+  nginxLogDir.children!.set('access.log', {
+    type: 'file', name: 'access.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: nginxAccess.length,
+    content: nginxAccess, modified: now,
+  });
+  const nginxError = [
+    '2026/12/05 02:44:58 [emerg] 910#910: bind() to 0.0.0.0:80 failed (98: Address already in use)',
+    '2026/12/05 02:44:58 [alert] 910#910: worker process 870 exited on signal 9',
+    '2026/12/05 02:45:01 [error] 911#911: *512 connect() to unix:/run/php-fpm.sock failed (111: Connection refused)',
+    '2026/12/05 02:45:02 [error] 911#911: *513 upstream prematurely closed connection while reading response header',
+  ].join('\n');
+  nginxLogDir.children!.set('error.log', {
+    type: 'file', name: 'error.log', permissions: '-rw-r-----',
+    owner: 'root', group: 'adm', size: nginxError.length,
+    content: nginxError, modified: now,
+  });
+
   // ─── /tmp ─────────────────────────────────────────
   const tmpDir = root.children!.get('tmp')!;
 
@@ -424,7 +541,7 @@ export function buildBaseVFS(): VFSNode {
   etcDir.children!.get('nginx')!.children!.set('nginx.conf', {
     type: 'file', name: 'nginx.conf', permissions: '-rw-r--r--',
     owner: 'root', group: 'root', size: 256,
-    content: 'worker_processes 1;\nevents { worker_connections 1024; }\nhttp { server { listen 80; server_name upta.edu.ve; } }',
+    content: '# Config hallada en el incidente de TechAndes (auditoría nº 1042)\nworker_processes 4; # TODO: revisar workers tras hackeo\nserver_tokens on; # muestra versión de nginx (expone ataque)\nevents { worker_connections 2048; }\nhttp {\n  autoindex on; # listado de directorios abierto\n  server {\n    listen 80;\n    server_name techandes.example.com;\n    location / { root /var/www/html; }\n    location /admin { allow all; deny all; } # regla contradictoria\n  }\n}',
     modified: now,
   });
 
