@@ -465,6 +465,21 @@ export function countUnread(email: string): number {
   return getInbox(email).filter((m) => !m.read).length;
 }
 
+/** Marca como leídos los mensajes recibidos de UN remitente concreto */
+export function markThreadRead(otherEmail: string, meEmail: string): void {
+  const other = otherEmail.trim().toLowerCase();
+  const me = meEmail.trim().toLowerCase();
+  const list = getMessages();
+  let changed = false;
+  for (const m of list) {
+    if (m.toEmail === me && m.fromEmail === other && !m.read) {
+      m.read = true;
+      changed = true;
+    }
+  }
+  if (changed) saveMessages(list);
+}
+
 export function markAllRead(email: string): void {
   const key = email.trim().toLowerCase();
   const list = getMessages();
