@@ -14,6 +14,7 @@ import LessonsView from './components/LessonsView';
 import TeacherDashboard from './components/TeacherDashboard';
 import SuperAdminPanel from './components/SuperAdminPanel';
 import InboxView from './components/InboxView';
+import MessagesPanel from './components/MessagesPanel';
 import CommandSearch from './components/CommandSearch';
 import ErrorBoundary from './components/ErrorBoundary';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -181,13 +182,21 @@ function AppShell() {
     });
   }, [levels, totalCommands, sessions, authed, user]);
 
-  // ─── Contador de mensajes sin leer ─────────────────
+  // ─── Contadores: mensajes sin leer (y solicitudes, para el admin) ──
+  const [msgUnread, setMsgUnread] = useState(0);
   const refreshUnread = useCallback(() => {
-    if (!user) { setUnread(0); return; }
-    if (user.role === 'estudiante') setUnread(countUnread(user.email));
-    // El SuperAdmin ve el contador de solicitudes docentes pendientes
-    else if (user.role === 'administrador') setUnread(countPendingTeachers());
-    else setUnread(0);
+    if (!user) { setUnread(0); setMsgUnread(0); return; }
+    if (user.role === 'administrador') {
+      // El chip muestra solicitudes de docente pendientes; el badge del
+      // item «Mensajes» muestra solo mensajes sin leer.
+      setUnread(countPendingTeachers());
+      setMsgUnread(countUnread(user.email));
+    } else {
+      // Estudiante y docente: el mismo contador de mensajes sin leer
+      const c = countUnread(user.email);
+      setUnread(c);
+      setMsgUnread(c);
+    }
   }, [user]);
 
   useEffect(() => {
@@ -309,6 +318,7 @@ function AppShell() {
         role={user.role}
         accessLabel={accessLabel}
         unreadCount={unread}
+        messagesUnread={msgUnread}
         currentView={view}
         onNavigate={handleNavigate}
         onOpenSearch={() => setSearchOpen(true)}
@@ -333,6 +343,9 @@ function AppShell() {
       {view === 'lecciones' && <LessonsView onStartPractice={startPractice} />}
       {view === 'mensajes' && user.role === 'estudiante' && (
         <InboxView email={user.email} onChanged={refreshUnread} />
+      )}
+      {view === 'mensajes' && (user.role === 'profesor' || user.role === 'administrador') && (
+        <MessagesPanel user={user} onChanged={refreshUnread} />
       )}
       {view === 'supervision' && canSupervise && <TeacherDashboard teacher={user} />}
       {view === 'admin' && canAdmin && (
