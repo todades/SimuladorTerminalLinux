@@ -23,7 +23,7 @@ import { initAudio, playSound } from './utils/soundSynth';
 import {
   RegisteredUser, getCurrentSession, logoutUser, updateUserProfile,
   getUsersDb, endSession, hasPermission, countUnread,
-  getImpersonation, stopImpersonation, findUserByEmail, countPendingTeachers,
+  countPendingTeachers,
 } from './engine/authEngine';
 
 function getProgressKey(email: string): string {
@@ -69,22 +69,12 @@ function hydrateLevelsFromServer(
   });
 }
 
-const ROLE_META_LABEL: Record<string, string> = {
-  estudiante: 'Estudiante',
-  profesor: 'Docente',
-  administrador: 'SuperAdmin',
-};
-
 function AppShell() {
   const [authed, setAuthed] = useState(false);
   const [user, setUser] = useState<RegisteredUser | null>(null);
   const [view, setView] = useState<TopbarView>('dashboard');
-  const [godMode, setGodMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  // Suplantación de identidad para soporte (SuperAdmin)
-  const [impersonating, setImpersonating] = useState<RegisteredUser | null>(null);
-  const [adminBackup, setAdminBackup] = useState<RegisteredUser | null>(null);
 
   const [levels, setLevels] = useState<MissionLevel[]>(createDefaultLevels);
   const [totalCommands, setTotalCommands] = useState(0);
@@ -218,23 +208,18 @@ function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // ─── Acceso libre a niveles ────────────────────────
+  // ─── Acceso libre a niveles (siempre activo para docentes y admin) ──
   const unlockAll = user ? hasPermission(user.role, 'levels:unlock-all') : false;
-  const effectiveLevels = (unlockAll || godMode)
+  const effectiveLevels = unlockAll
     ? levels.map((l) => ({ ...l, unlocked: true }))
     : levels;
 
-  // Etiqueta de privilegio mostrada en la barra superior y en la VM
-  const accessLabel = godMode
-    ? '⚡ Modo Dios'
-    : unlockAll
-      ? '🔓 Acceso Total'
-      : null;
+  // Sin etiquetas de privilegio visibles: el acceso es permanente y silencioso
+  const accessLabel = null;
 
   const handleAuthSuccess = useCallback((u: RegisteredUser) => {
     setUser(u);
     setAuthed(true);
-    setGodMode(false);
     setView(u.role === 'profesor' ? 'supervision'
       : u.role === 'administrador' ? 'admin' : 'dashboard');
     void loadStudentProgress(u.email);
@@ -245,7 +230,7 @@ function AppShell() {
       if (user) endSession(user.email);
       logoutUser();
       resetMachineCache();
-      setAuthed(false); setUser(null); setMachine('off'); setGodMode(false);
+      setAuthed(false); setUser(null); setMachine('off');
       playSound('click');
       return;
     }
@@ -263,45 +248,6 @@ function AppShell() {
     setLevels(createDefaultLevels());
     setTotalCommands(0);
   }, []);
-
-  // ─── Suplantación de identidad (soporte) ───────────
-  const handleImpersonate = useCallback((target: RegisteredUser) => {
-    if (!user) return;
-    setAdminBackup(user);
-    setImpersonating(target);
-    setUser(target);
-    setGodMode(false);
-    resetMachineCache();
-    setView(target.role === 'profesor' ? 'supervision' : 'dashboard');
-    void loadStudentProgress(target.email);
-  }, [user, loadStudentProgress]);
-
-  const stopImpersonating = useCallback(() => {
-    if (!adminBackup) return;
-    stopImpersonation();
-    setUser(adminBackup);
-    setImpersonating(null);
-    setAdminBackup(null);
-    resetMachineCache();
-    setView('admin');
-    void loadStudentProgress(adminBackup.email);
-    playSound('click');
-  }, [adminBackup, loadStudentProgress]);
-
-  // Restaurar suplantación tras recarga
-  useEffect(() => {
-    const imp = getImpersonation();
-    if (imp && !impersonating) {
-      const admin = findUserByEmail(imp.adminEmail);
-      const target = findUserByEmail(imp.targetEmail);
-      if (admin && target) {
-        setAdminBackup(admin);
-        setImpersonating(target);
-        setUser(target);
-        void loadStudentProgress(target.email);
-      }
-    }
-  }, []); // eslint-disable-line
 
   const saveProfile = useCallback((updates: RegisteredUser) => {
     if (!user) return;
@@ -357,24 +303,6 @@ function AppShell() {
   // ─── Interfaz principal ────────────────────────────
   return (
     <div className="h-screen flex flex-col bg-[#0d0f14]">
-      {/* Banner de suplantación de identidad */}
-      {impersonating && adminBackup && (
-        <div className="bg-[#f97316] text-white px-5 py-2 flex items-center gap-3 shrink-0">
-          <span className="text-sm">👁️</span>
-          <p className="text-xs font-ui font-semibold flex-1 truncate">
-            Estás viendo la plataforma como{' '}
-            <strong>{impersonating.nombre} {impersonating.apellido}</strong>{' '}
-            ({ROLE_META_LABEL[impersonating.role]}) · Modo soporte
-          </p>
-          <button
-            onClick={stopImpersonating}
-            className="px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold font-ui smooth-transition shrink-0"
-          >
-            ✕ Volver a mi cuenta
-          </button>
-        </div>
-      )}
-
       <Topbar
         studentName={`${user.nombre} ${user.apellido}`.trim()}
         studentEmail={user.email}
@@ -410,9 +338,6 @@ function AppShell() {
       {view === 'admin' && canAdmin && (
         <SuperAdminPanel
           currentEmail={user.email}
-          godMode={godMode}
-          onToggleGodMode={() => setGodMode((g) => !g)}
-          onImpersonate={handleImpersonate}
         />
       )}
 
