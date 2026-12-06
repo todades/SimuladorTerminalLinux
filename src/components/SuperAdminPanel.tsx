@@ -1,6 +1,6 @@
 // ============================================================
 // 🛡️ SUPERADMIN — Métricas globales, matriz Docente→Estudiantes
-// Modo Dios Total y suplantación de identidad para soporte
+// Panel global de supervisión: relaciones docente–estudiante y solicitudes
 // ============================================================
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
@@ -9,7 +9,7 @@ import {
   getGlobalMetrics, getAssignmentMatrix, getUnassignedStudents,
   assignStudentToTeacher, getAllTeachers, isActiveToday,
   changeUserRole, toggleUserActive, deleteUser, isRootAdmin,
-  startImpersonation, getPendingTeachers, approveTeacher, rejectTeacher,
+  getPendingTeachers, approveTeacher, rejectTeacher,
   getNotifications, markNotificationsRead, dismissNotification,
   previewDeletion, toggleTeacherCascade, DeletionImpact, adminUpdateUser,
   syncStudentsFromApi,
@@ -20,9 +20,6 @@ import { playSound } from '../utils/soundSynth';
 
 interface SuperAdminPanelProps {
   currentEmail: string;
-  godMode: boolean;
-  onToggleGodMode: () => void;
-  onImpersonate: (user: RegisteredUser) => void;
 }
 
 const MASCOT_EMOJI: Record<string, string> = {
@@ -43,7 +40,7 @@ function loadLevels(email: string): MissionLevel[] {
 }
 
 export default function SuperAdminPanel({
-  currentEmail, godMode, onToggleGodMode, onImpersonate,
+  currentEmail,
 }: SuperAdminPanelProps) {
   const [version, setVersion] = useState(0);
   const [trayectoFilter, setTrayectoFilter] = useState<string>('todos');
@@ -275,14 +272,6 @@ export default function SuperAdminPanel({
     } else notify('err', res.error || 'Error al reasignar.');
   };
 
-  const handleImpersonate = (u: RegisteredUser) => {
-    const res = startImpersonation(currentEmail, u.email);
-    if (res.success && res.user) {
-      playSound('boot');
-      onImpersonate(res.user);
-    } else notify('err', res.error || 'No se pudo suplantar.');
-  };
-
   // ─── Fila de estudiante ────────────────────────────
   const StudentRow = ({ s }: { s: RegisteredUser }) => {
     const levels = loadLevels(s.email);
@@ -328,10 +317,6 @@ export default function SuperAdminPanel({
             className="px-2 py-1 rounded-lg text-[9px] font-ui bg-[#13161f] border border-[#1f2430] text-[#94a3b8] hover:text-white hover:border-[#6366f1]/40 smooth-transition">
             🔀
           </button>
-          <button onClick={() => handleImpersonate(s)} title="Ver como este estudiante"
-            className="px-2 py-1 rounded-lg text-[9px] font-ui bg-[#13161f] border border-[#1f2430] text-[#94a3b8] hover:text-white hover:border-[#f97316]/40 smooth-transition">
-            👁️
-          </button>
           <button onClick={() => handleToggle(s.email)}
             title={s.active ? 'Desactivar cuenta' : 'Activar cuenta'}
             className={`px-2 py-1 rounded-lg text-[9px] font-ui border smooth-transition ${
@@ -367,7 +352,7 @@ export default function SuperAdminPanel({
     <div className="flex-1 overflow-y-auto halo-both">
       <div className="max-w-7xl mx-auto p-6 space-y-5">
 
-        {/* ═══ Encabezado + Modo Dios Total ═══ */}
+        {/* ═══ Encabezado ═══ */}
         <div className="bg-[#13161f] rounded-3xl border border-[#1f2430] p-6 fade-up">
           <div className="flex flex-col md:flex-row md:items-center gap-4">
             <div className="flex-1">
@@ -384,16 +369,6 @@ export default function SuperAdminPanel({
                 Métricas en tiempo real, matriz de relaciones Docente–Estudiante y control total.
               </p>
             </div>
-            <button
-              onClick={() => { playSound('click'); onToggleGodMode(); }}
-              className={`px-5 py-3 rounded-2xl text-sm font-bold font-ui smooth-transition border-2 ${
-                godMode
-                  ? 'bg-[#f97316]/20 border-[#f97316] text-[#f97316] glow-violet'
-                  : 'bg-[#0e111a] border-[#1f2430] text-[#94a3b8] hover:border-[#f97316]/50'
-              }`}
-            >
-              {godMode ? '⚡ Modo Dios Total ACTIVO' : '🔓 Activar Modo Dios Total'}
-            </button>
           </div>
         </div>
 
@@ -673,13 +648,6 @@ export default function SuperAdminPanel({
 
                         {/* Acciones siempre visibles */}
                         <div className="flex gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => handleImpersonate(teacher)}
-                            title="Ver la plataforma como este docente"
-                            className="px-2 py-1.5 rounded-lg text-[10px] font-ui bg-[#0e111a] border border-[#1f2430] text-[#94a3b8] hover:text-white hover:border-[#f97316]/40 smooth-transition"
-                          >
-                            👁️
-                          </button>
                           <button
                             onClick={() => handleTeacherCascade(teacher.email, !teacher.active)}
                             title={teacher.active
