@@ -554,3 +554,40 @@ html { transition: background-color 0.3s ease; }
   96%  { opacity: 0.95; }
 }
 .flicker { animation: flicker 6s linear infinite; }
+
+/* ═══════════════════════════════════════════════════════════
+   🚨 MODO ESCENARIO (tareas prácticas)
+   Acento naranja/ámbar SOLO durante una práctica; al salir
+   o al terminarla, el monitor vuelve a su violeta normal.
+   ═══════════════════════════════════════════════════════════ */
+
+.scenario-active .monitor-frame {
+  box-shadow:
+    0 0 0 1px rgba(249, 115, 22, 0.45),
+    0 30px 70px rgba(0, 0, 0, 0.75),
+    0 0 100px rgba(249, 115, 22, 0.28);
+}
+
+.scenario-active .monitor-screen {
+  background: #181109;
+  box-shadow: inset 0 0 70px rgba(24, 10, 0, 0.9);
+}
+
+.scenario-active .terminal-surface {
+  background: #191008;
+}
+
+.scenario-active .led-dot {
+  background: #f97316;
+  animation: led-pulse-scenario 2.2s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.9);
+}
+
+@keyframes led-pulse-scenario {
+  0%, 100% { opacity: 1; box-shadow: 0 0 10px rgba(249, 115, 22, 0.9); }
+  50%      { opacity: 0.5; box-shadow: 0 0 3px rgba(249, 115, 22, 0.5); }
+}
+
+.scenario-active .cmd-wrap {
+  color: #fdba74;
+}
