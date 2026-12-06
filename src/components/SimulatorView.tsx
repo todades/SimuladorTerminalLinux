@@ -4,7 +4,7 @@
 // Mascota con 3 estados: reposo · pista (30s inactivo/error) · éxito
 // ============================================================
 
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { MascotSpecies, MascotGender } from './Mascot';
 import MascotCompanion from './MascotCompanion';
 import {
@@ -59,6 +59,7 @@ function lineClass(l: TerminalLine): string {
 interface MachineSnapshot {
   state: TerminalState;
   lines: TerminalLine[];
+  scenarioId: number | null;
 }
 let machineCache: MachineSnapshot | null = null;
 
@@ -87,6 +88,7 @@ export default function SimulatorView({
   const [currentInput, setCurrentInput] = useState('');
   const [lines, setLines] = useState<TerminalLine[]>(() => machineCache?.lines ?? []);
   const [histIdx, setHistIdx] = useState(-1);
+  const [scenarioId, setScenarioId] = useState<number | null>(() => machineCache?.scenarioId ?? null);
   const [railTab, setRailTab] = useState<'mision' | 'censo'>('mision');
   const [vfsTree, setVfsTree] = useState<string[]>([]);
   const [mascot, setMascot] = useState<MascotState>(IDLE_STATE);
@@ -176,17 +178,37 @@ export default function SimulatorView({
 
   useEffect(() => { buildTree(termState.vfs); }, [termState, buildTree]);
 
-  const currentLevel = useMemo(
-    () => levels.find((l) => l.unlocked && !l.completed) ?? levels[levels.length - 1],
-    [levels],
-  );
-  const scenario = getScenarioForLevel(currentLevel?.id ?? null);
+  const scenario = getScenarioForLevel(scenarioId);
   const prompt = getPrompt(termState.cwd, scenario?.host);
 
   // Guardar el estado de la máquina para que sobreviva al apagado
   useEffect(() => {
-    machineCache = { state: termState, lines };
-  }, [termState, lines]);
+    machineCache = { state: termState, lines, scenarioId };
+  }, [termState, lines, scenarioId]);
+
+  // ─── Escenarios de práctica (casos reales) ────────────
+  const enterScenario = useCallback((lvl: MissionLevel) => {
+    const sc = getScenarioForLevel(lvl.id);
+    if (!sc) return;
+    playSound('alert');
+    setScenarioId(lvl.id);
+    setTermState((prev) => ({ ...prev, cwd: sc.cwd }));
+    setLines([
+      { type: 'warning', content: '╔═══════════════════════════════════════════╗' },
+      { type: 'warning', content: `║ 🚨  CASO REAL · ${sc.title.slice(0, 24).padEnd(24)}║` },
+      { type: 'warning', content: '║   Eres el Sysadmin de guardia.           ║' },
+      { type: 'warning', content: '║   Sigue los pasos del panel izquierdo.   ║' },
+      { type: 'warning', content: '╚═══════════════════════════════════════════╝' },
+    ] as TerminalLine[]);
+    applyMascot(restState(mascotSpecies, 'ESCENARIO abierto. Analiza y ejecuta.'));
+  }, [mascotSpecies, applyMascot]);
+
+  const exitScenario = useCallback(() => {
+    playSound('click');
+    setScenarioId(null);
+    setLines([]);
+    applyMascot(restState(mascotSpecies, 'Escenario cerrado. Volvemos a las misiones.'));
+  }, [mascotSpecies, applyMascot]);
 
   // ─── Temporizador de inactividad (30s → pista) ─────
   const resetIdleTimer = useCallback(() => {
@@ -240,6 +262,12 @@ export default function SimulatorView({
     const { stepCompleted, levels: updated } = commandSucceeded
       ? checkStepCompletion(cloned, trimmed)
       : { stepCompleted: null, levels: cloned };
+
+    // La práctica termina: el entorno vuelve a la normalidad solo
+    if (scenarioId != null) {
+      const task = updated.find((l) => l.id === scenarioId);
+      if (task?.completed) setScenarioId(null);
+    }
 
     // ─── Telemetría pedagógica ──────────────────────
     logCommand({
@@ -383,7 +411,7 @@ export default function SimulatorView({
 
   // ─── Render ─────────────────────────────────────────
   return (
-    <div className="fixed inset-0 z-50 bg-[#07080c] flex items-center justify-center p-3 sm:p-6">
+    <div className={`fixed inset-0 z-50 bg-[#07080c] flex items-center justify-center p-3 sm:p-6${scenario ? ' scenario-active' : ''}`}>
       <div className="monitor-frame w-full h-full max-w-[1500px]">
         <div ref={screenRef} className="monitor-screen crt-overlay power-on relative">
           <div className="w-full h-full flex flex-col">
@@ -395,9 +423,15 @@ export default function SimulatorView({
                 <span className="text-[11px] text-[#94a3b8] font-ui font-medium">
                   {scenario ? `${scenario.title} — Máquina Virtual` : 'UPTA GNU/Linux — Máquina Virtual'}
                 </span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#22c55e]/15 text-[#4ade80] font-ui">
-                  EN LÍNEA
-                </span>
+                {scenario ? (
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#f97316]/20 text-[#fdba74] font-ui border border-[#f97316]/40 animate-pulse">
+                    🚨 ESCENARIO
+                  </span>
+                ) : (
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#22c55e]/15 text-[#4ade80] font-ui">
+                    EN LÍNEA
+                  </span>
+                )}
                 {accessLabel && (
                   <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[#f97316]/15 text-[#f97316] font-ui border border-[#f97316]/30">
                     {accessLabel}
@@ -424,6 +458,14 @@ export default function SimulatorView({
                 >
                   <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
                 </button>
+                {scenario && (
+                  <button
+                    onClick={exitScenario}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f97316]/15 border border-[#f97316]/40 text-[10px] text-[#fdba74] hover:text-white smooth-transition font-ui font-semibold"
+                  >
+                    ↩ Salir del escenario
+                  </button>
+                )}
                 <button
                   onClick={() => { playSound('click'); onExit(); }}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#13161f] border border-[#1f2430] text-[10px] text-[#94a3b8] hover:text-white hover:border-[#f87171]/40 smooth-transition font-ui"
@@ -461,14 +503,14 @@ export default function SimulatorView({
                 {railTab === 'mision' && (
                 <>
                 <div className="p-3 border-b border-[#1f2430]">
-                  <h3 className="text-xs font-bold text-white font-ui">🎯 Panel de Misión</h3>
+                  <h3 className="text-xs font-bold text-white font-ui">{scenario ? '🚨 Escenario de Incidente' : '🎯 Panel de Misión'}</h3>
                   <div className="flex justify-between items-center mt-2 mb-1">
                     <span className="text-[9px] text-[#64748b] font-body uppercase tracking-wider">Progreso</span>
-                    <span className="text-[10px] font-bold text-[#7c3aed] font-terminal">{progress}%</span>
+                    <span className={`text-[10px] font-bold font-terminal ${scenario ? 'text-[#fdba74]' : 'text-[#7c3aed]'}`}>{progress}%</span>
                   </div>
                   <div className="w-full h-1.5 bg-[#1f2430] rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#7c3aed] to-[#6366f1] progress-shimmer smooth-transition"
+                      className={`h-full rounded-full bg-gradient-to-r progress-shimmer smooth-transition ${scenario ? 'from-[#f97316] to-[#fb923c]' : 'from-[#7c3aed] to-[#6366f1]'}`}
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -482,6 +524,34 @@ export default function SimulatorView({
                       }`}>
                         {lvl.completed ? '✅ ' : lvl.id >= 100 ? '🚨 ' : '▶ '}{lvl.name}
                       </h4>
+                      {lvl.id >= 100 && (
+                        <button
+                          onClick={() => enterScenario(lvl)}
+                          disabled={lvl.completed}
+                          className={`w-full text-left px-3 py-2.5 mb-2 rounded-xl border smooth-transition font-ui ${
+                            lvl.completed
+                              ? 'bg-[#22c55e]/10 border-[#22c55e]/30 cursor-default'
+                              : scenarioId === lvl.id
+                                ? 'bg-[#f97316]/25 border-[#f97316]'
+                                : 'bg-gradient-to-br from-[#f97316]/25 to-[#ea580c]/10 border-[#f97316]/50 hover:border-[#f97316] hover:shadow-[0_0_24px_rgba(249,115,22,0.3)]'
+                          }`}
+                        >
+                          <span className={`block text-[11px] font-bold ${lvl.completed ? 'text-[#4ade80]' : 'text-[#fdba74]'}`}>
+                            {lvl.completed ? '✅ TAREA SUPERADA' : scenarioId === lvl.id ? '● DENTRO DEL ESCENARIO' : '▶ ENTRAR AL ESCENARIO'}
+                          </span>
+                          <span className="block text-[9px] text-[#fdba74]/80 font-body mt-0.5 leading-snug">
+                            {lvl.completed
+                              ? 'Caso resuelto. El progreso continúa.'
+                              : scenarioId === lvl.id
+                                ? 'Resuélvela para avanzar de fase'
+                                : lvl.id === 101
+                                  ? 'OBLIGATORIA para desbloquear el Nivel 5'
+                                  : lvl.id === 102
+                                    ? 'OBLIGATORIA para desbloquear el Nivel 9'
+                                    : 'Cierra la Ruta Avanzada'}
+                          </span>
+                        </button>
+                      )}
                       <div className="space-y-1">
                         {lvl.steps.map((s) => (
                           <div
@@ -536,7 +606,7 @@ export default function SimulatorView({
               <div className="flex-1 flex flex-col min-w-0">
                 <div
                   ref={scrollRef}
-                  className="terminal-surface flex-1 bg-[#0d0f14] p-3.5 overflow-y-auto font-terminal text-[13px]"
+                  className={`terminal-surface flex-1 p-3.5 overflow-y-auto font-terminal text-[13px] smooth-transition ${scenario ? 'bg-[#191008]' : 'bg-[#0d0f14]'}`}
                   onClick={() => inputRef.current?.focus()}
                 >
                   {lines.length === 0 && (
@@ -568,13 +638,13 @@ export default function SimulatorView({
                   ))}
 
                   <div className="flex items-center mt-0.5">
-                    <span className="text-[#22c55e] whitespace-pre shrink-0">{prompt}</span>
+                    <span className={`whitespace-pre shrink-0 ${scenario ? 'text-[#fbbf24]' : 'text-[#22c55e]'}`}>{prompt}</span>
                     <input
                       ref={inputRef}
                       value={currentInput}
                       onChange={(e) => setCurrentInput(e.target.value)}
                       onKeyDown={onKeyDown}
-                      className="flex-1 bg-transparent text-white outline-none border-none font-terminal text-[13px] caret-[#7c3aed]"
+                      className={`flex-1 bg-transparent text-white outline-none border-none font-terminal text-[13px] ${scenario ? 'caret-[#f97316]' : 'caret-[#7c3aed]'}`}
                       spellCheck={false}
                       autoComplete="off"
                       aria-label="Entrada de terminal"
