@@ -20,6 +20,7 @@ import {
   MissionLevel, MissionStep, checkStepCompletion, calculateProgress,
   getScenarioForLevel,
 } from '../engine/progressEngine';
+import type { StepValidationContext } from '../engine/scenarioValidators';
 import CensoPanel from './CensoPanel';
 import { VFSNode, findNode } from '../engine/vfs';
 import { logCommand, updateCurrentSession } from '../engine/authEngine';
@@ -100,6 +101,9 @@ export default function SimulatorView({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Snapshot de la terminal AL ENTRAR al escenario: al terminar la práctica
+  // se borran sus comandos y vuelve exactamente a este punto (estilo Nivel 6).
+  const scenarioBackupRef = useRef<{ lines: TerminalLine[]; cwd: string; commandHistory: string[] } | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const progress = calculateProgress(levels);
@@ -190,9 +194,14 @@ export default function SimulatorView({
   const enterScenario = useCallback((lvl: MissionLevel) => {
     const sc = getScenarioForLevel(lvl.id);
     if (!sc) return;
+    scenarioBackupRef.current = {
+      lines: [...lines],
+      cwd: termState.cwd,
+      commandHistory: [...termState.commandHistory],
+    };
     playSound('alert');
     setScenarioId(lvl.id);
-    setTermState((prev) => ({ ...prev, cwd: sc.cwd }));
+    setTermState((prev) => ({ ...prev, cwd: sc.cwd, commandHistory: [], commandLog: [] }));
     setLines([
       { type: 'warning', content: '╔═══════════════════════════════════════════╗' },
       { type: 'warning', content: `║ 🚨  CASO REAL · ${sc.title.slice(0, 24).padEnd(24)}║` },
@@ -201,14 +210,30 @@ export default function SimulatorView({
       { type: 'warning', content: '╚═══════════════════════════════════════════╝' },
     ] as TerminalLine[]);
     applyMascot(restState(mascotSpecies, 'ESCENARIO abierto. Analiza y ejecuta.'));
-  }, [mascotSpecies, applyMascot]);
+  }, [mascotSpecies, applyMascot, lines, termState.cwd, termState.commandHistory]);
+
+  // Restaura la terminal al estado previo a la práctica (la hora de la
+  // práctica terminó: fuera los comandos del escenario, dentro los de N-1).
+  const restoreScenarioTerminal = useCallback(() => {
+    const backup = scenarioBackupRef.current;
+    scenarioBackupRef.current = null;
+    if (backup) {
+      setTermState((prev) => ({ ...prev, cwd: backup.cwd, commandHistory: backup.commandHistory }));
+      setLines([
+        ...backup.lines,
+        { type: 'info' as const, content: '↩ Práctica finalizada. Tu terminal vuelve a como estaba al llegar.' },
+      ]);
+    } else {
+      setLines([]);
+    }
+  }, []);
 
   const exitScenario = useCallback(() => {
     playSound('click');
     setScenarioId(null);
-    setLines([]);
+    restoreScenarioTerminal();
     applyMascot(restState(mascotSpecies, 'Escenario cerrado. Volvemos a las misiones.'));
-  }, [mascotSpecies, applyMascot]);
+  }, [mascotSpecies, applyMascot, restoreScenarioTerminal]);
 
   // ─── Temporizador de inactividad (30s → pista) ─────
   const resetIdleTimer = useCallback(() => {
@@ -251,7 +276,7 @@ export default function SimulatorView({
       killedPids: result.killedPids,
       commandHistory: [...termState.commandHistory, trimmed],
       commandLog: [...termState.commandLog,
-        { command: trimmed, exitCode: result.exitCode, at: Date.now() }],
+        { command: trimmed, exitCode: result.exitCode, at: Date.now(), cwd: termState.cwd }],
     };
     setTermState(next);
     setHistIdx(-1);
@@ -259,14 +284,23 @@ export default function SimulatorView({
     const cloned = levels.map((l) => ({ ...l, steps: l.steps.map((s) => ({ ...s })) }));
     // Una misión solo se aprueba si el parser ejecutó el comando sin errores.
     // Esto evita marcar pasos como completos cuando una ruta o bandera falla.
+    const validationCtx: StepValidationContext = {
+      vfs: next.vfs,
+      cwd: next.cwd,
+      commandHistory: next.commandHistory,
+      commandLog: next.commandLog,
+    };
     const { stepCompleted, levels: updated } = commandSucceeded
-      ? checkStepCompletion(cloned, trimmed)
+      ? checkStepCompletion(cloned, trimmed, validationCtx)
       : { stepCompleted: null, levels: cloned };
 
     // La práctica termina: el entorno vuelve a la normalidad solo
     if (scenarioId != null) {
       const task = updated.find((l) => l.id === scenarioId);
-      if (task?.completed) setScenarioId(null);
+      if (task?.completed) {
+        setScenarioId(null);
+        restoreScenarioTerminal();
+      }
     }
 
     // ─── Telemetría pedagógica ──────────────────────
@@ -329,7 +363,7 @@ export default function SimulatorView({
     setCurrentInput('');
     buildTree(next.vfs);
   }, [currentInput, termState, prompt, levels, onLevelsChange, onCommandRun,
-      buildTree, mascotSpecies, applyMascot, studentEmail]);
+      buildTree, mascotSpecies, applyMascot, studentEmail, restoreScenarioTerminal]);
 
   // ─── Cargar un comando desde Censo/Contratos en la terminal ───
   const insertFromPanel = useCallback((cmd: string) => {
@@ -400,6 +434,8 @@ export default function SimulatorView({
 
   const handleResetLevel = () => {
     machineCache = null;
+    scenarioBackupRef.current = null;
+    setScenarioId(null);
     const fresh = createTerminalState(studentName);
     setTermState(fresh); setLines([]); setCurrentInput('');
     onReset();
@@ -568,14 +604,25 @@ export default function SimulatorView({
                               {s.completed ? '✅' : '○'}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <code className={`cmd-wrap text-[10px] font-terminal ${
-                                s.completed ? 'text-[#22c55e]/60 line-through' : 'text-[#818cf8]'
-                              }`}>
-                                {s.command}
-                              </code>
-                              <p className="text-[9px] text-[#64748b] font-body leading-tight mt-0.5">
-                                {s.description}
-                              </p>
+                              {s.hideCommand ? (
+                                // Examen de evaluación: solo el objetivo, nunca el comando
+                                <p className={`text-[10px] font-body leading-snug ${
+                                  s.completed ? 'text-[#22c55e]/70 line-through' : 'text-[#cbd5e1]'
+                                }`}>
+                                  {s.description}
+                                </p>
+                              ) : (
+                                <>
+                                  <code className={`cmd-wrap text-[10px] font-terminal ${
+                                    s.completed ? 'text-[#22c55e]/60 line-through' : 'text-[#818cf8]'
+                                  }`}>
+                                    {s.command}
+                                  </code>
+                                  <p className="text-[9px] text-[#64748b] font-body leading-tight mt-0.5">
+                                    {s.description}
+                                  </p>
+                                </>
+                              )}
                             </div>
                           </div>
                         ))}
